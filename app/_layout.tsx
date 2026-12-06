@@ -41,6 +41,10 @@ export default function RootLayout() {
           name="scan"
           options={{ title: 'مسح QR', headerBackTitle: 'رجوع' }}
         />
+        <Stack.Screen
+          name="map"
+          options={{ title: 'الخريطة', headerBackTitle: 'رجوع' }}
+        />
       </Stack>
     </AuthProvider>
   );

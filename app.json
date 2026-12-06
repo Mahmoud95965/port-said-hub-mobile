@@ -43,6 +43,12 @@
           "resizeMode": "contain",
           "backgroundColor": "#ffffff"
         }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "السماح لتطبيق بورسعيد هب بتحديد موقعك لاقتراح أقرب محطة مواصلات"
+        }
       ]
     ],
     "experiments": {
