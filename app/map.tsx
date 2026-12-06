@@ -2,8 +2,12 @@
 // react-native-maps IS included in Expo Go for SDK 58 (Expo docs:
 // "No additional setup is required when testing your project using
 // Expo Go"). On Android it uses Google Maps; in Expo Go it renders with
-// Expo's own key. A standalone APK build will need a Google Maps API key
-// (app.json plugin) — that is a future build decision, not this stage.
+// Expo's own key. A standalone APK has no Google Maps API key (none
+// exists), so its Google base tiles render blank — the fallback below
+// draws OpenStreetMap tiles (UrlTile) with the Google base map turned
+// off (mapType="none") ONLY in a standalone Android build, detected
+// via Constants.executionEnvironment. Expo Go keeps the default
+// Google behaviour. OSM tiles are credited in the legend when active.
 // All pins come from live data: places from Supabase (same fetch as
 // Explore), stops from GET /api/transit with STOP_COORDINATES as fallback.
 // No invented coordinates anywhere.
@@ -18,10 +22,11 @@ import {
   View,
 } from 'react-native';
 import { FontAwesome5 } from '@expo/vector-icons';
+import Constants, { ExecutionEnvironment } from 'expo-constants';
 import { router, useLocalSearchParams } from 'expo-router';
-import MapView, { Marker, Polyline } from 'react-native-maps';
+import MapView, { Marker, Polyline, UrlTile } from 'react-native-maps';
 import * as Location from 'expo-location';
-import { colors } from '@/lib/theme';
+import { categoryByCode, colors } from '@/lib/theme';
 import { fetchPlaces } from '@/lib/places';
 import type { Place } from '@/lib/types';
 import {
@@ -63,6 +68,42 @@ export default function MapScreen() {
   const paramFrom = firstParam(params.from);
   const paramTo = firstParam(params.to);
   const paramLine = firstParam(params.line);
+  const paramPlace = firstParam(params.place);
+  const paramCat = firstParam(params.cat);
+
+  // Standalone Android builds have no Google Maps API key, so the
+  // Google base tiles render blank — draw OSM tiles instead (the
+  // Google base map is switched off below). Expo Go keeps Google.
+  const useOsmTiles =
+    Platform.OS === 'android' &&
+    Constants.executionEnvironment === ExecutionEnvironment.Standalone;
+
+  // Assistant actions: focus one place, or filter markers by category.
+  const focusedPlace = useMemo(
+    () => places.find((p) => p.id === paramPlace),
+    [places, paramPlace],
+  );
+  const visiblePlaces = useMemo(
+    () => (paramCat ? places.filter((p) => p.cat === paramCat) : places),
+    [places, paramCat],
+  );
+  const catTitle = paramCat ? categoryByCode(paramCat)?.title : undefined;
+
+  // Animate to the focused place once its coordinates are loaded
+  // (a ref call, not state — safe inside an effect).
+  useEffect(() => {
+    if (focusedPlace) {
+      mapRef.current?.animateToRegion(
+        {
+          latitude: focusedPlace.lat,
+          longitude: focusedPlace.lon,
+          latitudeDelta: 0.02,
+          longitudeDelta: 0.02,
+        },
+        800,
+      );
+    }
+  }, [focusedPlace]);
 
   useEffect(() => {
     let cancelled = false;
@@ -175,10 +216,18 @@ export default function MapScreen() {
           latitudeDelta: 0.15,
           longitudeDelta: 0.15,
         }}
+        mapType={useOsmTiles ? 'none' : 'standard'}
         showsUserLocation={!!userLoc}
         showsMyLocationButton={false}>
+        {useOsmTiles ? (
+          <UrlTile
+            urlTemplate="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+            maximumZ={19}
+            flipY={false}
+          />
+        ) : null}
         {showPlaces &&
-          places.map((p) => (
+          visiblePlaces.map((p) => (
             <Marker
               key={p.id}
               coordinate={{ latitude: p.lat, longitude: p.lon }}
@@ -289,7 +338,9 @@ export default function MapScreen() {
           <Text style={{ color: colors.teal }}>●</Text> أماكن{'  '}
           <Text style={{ color: colors.gold }}>●</Text> محطات{'  '}
           <Text style={{ color: colors.navy }}>●</Text> مراكز نقل
+          {useOsmTiles ? '  ·  © OpenStreetMap' : ''}
         </Text>
+        {catTitle ? <Text style={styles.legendSub}>تصنيف: {catTitle}</Text> : null}
       </View>
     </View>
   );
@@ -387,4 +438,5 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
   },
   legendText: { fontSize: 12, color: colors.ink, fontWeight: '700' },
+  legendSub: { fontSize: 11, color: colors.muted, fontWeight: '700', marginTop: 2 },
 });

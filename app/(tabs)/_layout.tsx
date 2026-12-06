@@ -41,6 +41,15 @@ export default function TabLayout() {
         }}
       />
       <Tabs.Screen
+        name="assistant"
+        options={{
+          title: 'المساعد',
+          tabBarIcon: ({ color, size }) => (
+            <FontAwesome5 name="robot" size={size} color={color} solid />
+          ),
+        }}
+      />
+      <Tabs.Screen
         name="transport"
         options={{
           title: 'المواصلات',

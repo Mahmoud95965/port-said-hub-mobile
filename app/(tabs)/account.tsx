@@ -14,7 +14,9 @@ import {
   View,
 } from 'react-native';
 import { FontAwesome5 } from '@expo/vector-icons';
+import { router } from 'expo-router';
 import { colors } from '@/lib/theme';
+import { isAdminEmail } from '@/lib/admin';
 import {
   useAuth,
   validateStrongPassword,
@@ -75,6 +77,27 @@ export default function AccountScreen() {
         <Text style={styles.note}>
           ده نفس حسابك على موقع بورسعيد هب — المطالبات بالعروض بتتسجل باسمه.
         </Text>
+
+        <View style={styles.linksSection}>
+          <Pressable style={styles.linkRow} onPress={() => router.push('/feedback')}>
+            <FontAwesome5 name="comment-dots" size={16} color={colors.teal} solid />
+            <Text style={styles.linkText}>شكاوى واقتراحات</Text>
+            <FontAwesome5 name="chevron-left" size={12} color={colors.muted} solid />
+          </Pressable>
+          {isAdminEmail(user.email) ? (
+            <Pressable style={styles.linkRow} onPress={() => router.push('/admin')}>
+              <FontAwesome5 name="shield-alt" size={16} color={colors.navy} solid />
+              <Text style={styles.linkText}>لوحة تحكم المسؤول</Text>
+              <FontAwesome5 name="chevron-left" size={12} color={colors.muted} solid />
+            </Pressable>
+          ) : null}
+          <Pressable style={styles.linkRow} onPress={() => router.push('/partners')}>
+            <FontAwesome5 name="store" size={16} color={colors.navy} solid />
+            <Text style={styles.linkText}>بوابة التجار</Text>
+            <FontAwesome5 name="chevron-left" size={12} color={colors.muted} solid />
+          </Pressable>
+        </View>
+
         <Pressable style={styles.signOutButton} onPress={() => void signOut()}>
           <Text style={styles.signOutText}>تسجيل الخروج</Text>
         </Pressable>
@@ -347,6 +370,24 @@ const styles = StyleSheet.create({
   userName: { fontSize: 22, fontWeight: '900', color: colors.ink, textAlign: 'center' },
   userLine: { fontSize: 15, color: colors.muted, textAlign: 'center' },
   note: { fontSize: 14, color: colors.ink, textAlign: 'center', lineHeight: 22, marginTop: 6 },
+  linksSection: {
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.line,
+    borderRadius: 14,
+    marginTop: 14,
+    overflow: 'hidden',
+  },
+  linkRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.line,
+  },
+  linkText: { flex: 1, fontSize: 15, fontWeight: '800', color: colors.ink, textAlign: 'right' },
   signOutButton: {
     backgroundColor: colors.danger,
     borderRadius: 14,
