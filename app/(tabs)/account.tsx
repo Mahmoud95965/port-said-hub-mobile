@@ -1,31 +1,369 @@
-import { StyleSheet, Text, View } from 'react-native';
+// Account — sign-in / sign-up with the SAME account as the website
+// (POST /api/auth/login and /api/auth/register). No separate app
+// account: the name, email and phone live in the website's `users`
+// table, which is also what offer claims are recorded against.
+
+import { useState } from 'react';
+import {
+  ActivityIndicator,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 import { FontAwesome5 } from '@expo/vector-icons';
 import { colors } from '@/lib/theme';
+import {
+  useAuth,
+  validateStrongPassword,
+  type Gender,
+  type UserType,
+} from '@/lib/auth';
 
-// Stage 1 placeholder — sign-in (email + Google, same as the website)
-// and the account screen land in stage 2. No session is faked here.
+type Mode = 'login' | 'register';
+
+const USER_TYPES: { value: UserType; label: string }[] = [
+  { value: 'student', label: 'طالب' },
+  { value: 'visitor', label: 'زائر' },
+  { value: 'local', label: 'من بورسعيد' },
+];
+
+const GENDERS: { value: Gender; label: string }[] = [
+  { value: 'male', label: 'ذكر' },
+  { value: 'female', label: 'أنثى' },
+];
+
 export default function AccountScreen() {
+  const { user, loading, signIn, signUp, signOut } = useAuth();
+  const [mode, setMode] = useState<Mode>('login');
+  const [identifier, setIdentifier] = useState('');
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [phone, setPhone] = useState('');
+  const [password, setPassword] = useState('');
+  const [gender, setGender] = useState<Gender>('male');
+  const [userType, setUserType] = useState<UserType>('student');
+  const [governorate, setGovernorate] = useState('');
+  const [institution, setInstitution] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  if (loading) {
+    return (
+      <View style={styles.center}>
+        <ActivityIndicator size="large" color={colors.gold} />
+      </View>
+    );
+  }
+
+  if (user) {
+    return (
+      <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+        <View style={styles.avatar}>
+          <FontAwesome5 name="user" size={34} color={colors.white} solid />
+        </View>
+        <Text style={styles.userName}>{user.name}</Text>
+        {user.email ? <Text style={styles.userLine}>{user.email}</Text> : null}
+        {user.phone ? <Text style={styles.userLine}>{user.phone}</Text> : null}
+        {user.type ? <Text style={styles.userLine}>النوع: {user.type}</Text> : null}
+        {user.gov ? <Text style={styles.userLine}>المحافظة: {user.gov}</Text> : null}
+        {typeof user.points === 'number' ? (
+          <Text style={styles.userLine}>النقاط: {user.points}</Text>
+        ) : null}
+        <Text style={styles.note}>
+          ده نفس حسابك على موقع بورسعيد هب — المطالبات بالعروض بتتسجل باسمه.
+        </Text>
+        <Pressable style={styles.signOutButton} onPress={() => void signOut()}>
+          <Text style={styles.signOutText}>تسجيل الخروج</Text>
+        </Pressable>
+        <View style={styles.googleNote}>
+          <FontAwesome5 name="info-circle" size={16} color={colors.muted} solid />
+          <Text style={styles.googleNoteText}>
+            تسجيل الدخول بـ Google لسه مش متاح في التطبيق — محتاج خطوة من لوحة تحكم Supabase
+            (إضافة رابط العودة portsaidhub://auth/callback لقايمة الروابط المسموحة). دخول
+            الإيميل شغال بنفس حساب الموقع.
+          </Text>
+        </View>
+      </ScrollView>
+    );
+  }
+
+  const handleSubmit = async () => {
+    setError(null);
+    if (mode === 'login') {
+      if (!identifier.trim() || !password) {
+        setError('برجاء كتابة البريد الإلكتروني أو رقم الهاتف وكلمة المرور.');
+        return;
+      }
+      setSubmitting(true);
+      const result = await signIn(identifier, password);
+      setSubmitting(false);
+      if (!result.ok) setError(result.message ?? 'تعذر تسجيل الدخول.');
+      return;
+    }
+    if (!name.trim() || !email.trim() || !phone.trim()) {
+      setError('جميع الحقول الأساسية (الاسم، البريد، الهاتف) مطلوبة.');
+      return;
+    }
+    if (userType === 'student' && !institution.trim()) {
+      setError('برجاء كتابة اسم الكلية أو المعهد.');
+      return;
+    }
+    if (userType !== 'local' && !governorate.trim()) {
+      setError('برجاء كتابة المحافظة.');
+      return;
+    }
+    const weak = validateStrongPassword(password);
+    if (weak) {
+      setError(weak);
+      return;
+    }
+    setSubmitting(true);
+    const result = await signUp({
+      name,
+      email,
+      phone,
+      password,
+      gender,
+      user_type: userType,
+      governorate,
+      institution,
+    });
+    setSubmitting(false);
+    if (!result.ok) setError(result.message ?? 'تعذر إنشاء الحساب.');
+  };
+
   return (
-    <View style={styles.container}>
-      <FontAwesome5 name="user" size={44} color={colors.navy} solid />
+    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
       <Text style={styles.title}>حسابي</Text>
-      <Text style={styles.body}>
-        سجّل دخولك عشان تطالب بالعروض وتقيّم الأماكن وتتابع زياراتك — بنفس حسابك على موقع بورسعيد هب.
+      <Text style={styles.subtitle}>
+        سجّل دخولك عشان تطالب بالعروض وتقيّم الأماكن — بنفس حسابك على موقع بورسعيد هب.
       </Text>
-      <Text style={styles.note}>قريبًا في المرحلة الثانية — تسجيل الدخول (إيميل + Google).</Text>
-    </View>
+
+      <View style={styles.modeSwitch}>
+        <Pressable
+          style={[styles.modeButton, mode === 'login' && styles.modeButtonActive]}
+          onPress={() => setMode('login')}>
+          <Text style={[styles.modeText, mode === 'login' && styles.modeTextActive]}>دخول</Text>
+        </Pressable>
+        <Pressable
+          style={[styles.modeButton, mode === 'register' && styles.modeButtonActive]}
+          onPress={() => setMode('register')}>
+          <Text style={[styles.modeText, mode === 'register' && styles.modeTextActive]}>حساب جديد</Text>
+        </Pressable>
+      </View>
+
+      {mode === 'login' ? (
+        <>
+          <Text style={styles.label}>البريد الإلكتروني أو رقم الهاتف</Text>
+          <TextInput
+            style={styles.input}
+            value={identifier}
+            onChangeText={setIdentifier}
+            autoCapitalize="none"
+            keyboardType="email-address"
+            textAlign="right"
+            placeholder="example@mail.com أو 01xxxxxxxxx"
+            placeholderTextColor={colors.muted}
+          />
+        </>
+      ) : (
+        <>
+          <Text style={styles.label}>الاسم</Text>
+          <TextInput
+            style={styles.input}
+            value={name}
+            onChangeText={setName}
+            textAlign="right"
+            placeholder="اسمك الكامل"
+            placeholderTextColor={colors.muted}
+          />
+          <Text style={styles.label}>البريد الإلكتروني</Text>
+          <TextInput
+            style={styles.input}
+            value={email}
+            onChangeText={setEmail}
+            autoCapitalize="none"
+            keyboardType="email-address"
+            textAlign="right"
+            placeholder="example@mail.com"
+            placeholderTextColor={colors.muted}
+          />
+          <Text style={styles.label}>رقم الهاتف</Text>
+          <TextInput
+            style={styles.input}
+            value={phone}
+            onChangeText={setPhone}
+            keyboardType="phone-pad"
+            textAlign="right"
+            placeholder="01xxxxxxxxx"
+            placeholderTextColor={colors.muted}
+          />
+          <Text style={styles.label}>النوع</Text>
+          <View style={styles.chips}>
+            {USER_TYPES.map((t) => (
+              <Pressable
+                key={t.value}
+                style={[styles.chip, userType === t.value && styles.chipActive]}
+                onPress={() => setUserType(t.value)}>
+                <Text style={[styles.chipText, userType === t.value && styles.chipTextActive]}>
+                  {t.label}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+          <Text style={styles.label}>الجنس</Text>
+          <View style={styles.chips}>
+            {GENDERS.map((g) => (
+              <Pressable
+                key={g.value}
+                style={[styles.chip, gender === g.value && styles.chipActive]}
+                onPress={() => setGender(g.value)}>
+                <Text style={[styles.chipText, gender === g.value && styles.chipTextActive]}>
+                  {g.label}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+          {userType === 'student' ? (
+            <>
+              <Text style={styles.label}>الكلية أو المعهد</Text>
+              <TextInput
+                style={styles.input}
+                value={institution}
+                onChangeText={setInstitution}
+                textAlign="right"
+                placeholder="اسم الكلية أو المعهد"
+                placeholderTextColor={colors.muted}
+              />
+            </>
+          ) : null}
+          {userType !== 'local' ? (
+            <>
+              <Text style={styles.label}>المحافظة</Text>
+              <TextInput
+                style={styles.input}
+                value={governorate}
+                onChangeText={setGovernorate}
+                textAlign="right"
+                placeholder="محافظتك"
+                placeholderTextColor={colors.muted}
+              />
+            </>
+          ) : null}
+        </>
+      )}
+
+      <Text style={styles.label}>كلمة المرور</Text>
+      <TextInput
+        style={styles.input}
+        value={password}
+        onChangeText={setPassword}
+        secureTextEntry
+        textAlign="right"
+        placeholder={mode === 'register' ? '12 حرف على الأقل (كبير + صغير + رقم + رمز)' : 'كلمة المرور'}
+        placeholderTextColor={colors.muted}
+      />
+
+      {error ? <Text style={styles.error}>{error}</Text> : null}
+
+      <Pressable
+        style={[styles.submitButton, submitting && styles.buttonDisabled]}
+        onPress={() => void handleSubmit()}
+        disabled={submitting}>
+        {submitting ? (
+          <ActivityIndicator color={colors.white} />
+        ) : (
+          <Text style={styles.submitText}>{mode === 'login' ? 'تسجيل الدخول' : 'إنشاء الحساب'}</Text>
+        )}
+      </Pressable>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: colors.paper,
+  container: { flex: 1, backgroundColor: colors.paper },
+  content: { padding: 20, gap: 10 },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.paper },
+  title: { fontSize: 22, fontWeight: '900', color: colors.ink, textAlign: 'right' },
+  subtitle: { fontSize: 14, color: colors.muted, lineHeight: 22, textAlign: 'right' },
+  modeSwitch: {
+    flexDirection: 'row',
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.line,
+    borderRadius: 12,
+    padding: 4,
+    marginTop: 6,
+  },
+  modeButton: { flex: 1, borderRadius: 9, paddingVertical: 10, alignItems: 'center' },
+  modeButtonActive: { backgroundColor: colors.navy },
+  modeText: { fontSize: 15, fontWeight: '800', color: colors.muted },
+  modeTextActive: { color: colors.white },
+  label: { fontSize: 14, fontWeight: '800', color: colors.ink, textAlign: 'right', marginTop: 6 },
+  input: {
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.line,
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    fontSize: 15,
+    color: colors.ink,
+  },
+  chips: { flexDirection: 'row', gap: 8 },
+  chip: {
+    borderWidth: 1,
+    borderColor: colors.line,
+    backgroundColor: colors.surface,
+    borderRadius: 999,
+    paddingHorizontal: 16,
+    paddingVertical: 9,
+  },
+  chipActive: { backgroundColor: colors.navy, borderColor: colors.navy },
+  chipText: { fontSize: 14, fontWeight: '800', color: colors.ink },
+  chipTextActive: { color: colors.white },
+  error: { color: colors.danger, fontSize: 14, textAlign: 'center', lineHeight: 22 },
+  submitButton: {
+    backgroundColor: colors.teal,
+    borderRadius: 14,
+    paddingVertical: 15,
+    alignItems: 'center',
+    marginTop: 8,
+  },
+  buttonDisabled: { opacity: 0.6 },
+  submitText: { color: colors.white, fontSize: 16, fontWeight: '800' },
+  avatar: {
+    width: 76,
+    height: 76,
+    borderRadius: 38,
+    backgroundColor: colors.navy,
     alignItems: 'center',
     justifyContent: 'center',
-    padding: 24,
+    alignSelf: 'center',
   },
-  title: { fontSize: 22, fontWeight: '800', color: colors.ink, marginTop: 16, marginBottom: 8 },
-  body: { fontSize: 15, color: colors.muted, textAlign: 'center', lineHeight: 24 },
-  note: { fontSize: 13, color: colors.ink, textAlign: 'center', marginTop: 20, fontWeight: '700' },
+  userName: { fontSize: 22, fontWeight: '900', color: colors.ink, textAlign: 'center' },
+  userLine: { fontSize: 15, color: colors.muted, textAlign: 'center' },
+  note: { fontSize: 14, color: colors.ink, textAlign: 'center', lineHeight: 22, marginTop: 6 },
+  signOutButton: {
+    backgroundColor: colors.danger,
+    borderRadius: 14,
+    paddingVertical: 13,
+    alignItems: 'center',
+    marginTop: 10,
+  },
+  signOutText: { color: colors.white, fontSize: 15, fontWeight: '800' },
+  googleNote: {
+    flexDirection: 'row',
+    gap: 10,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.line,
+    borderRadius: 14,
+    padding: 14,
+    marginTop: 10,
+  },
+  googleNoteText: { flex: 1, fontSize: 13, color: colors.muted, lineHeight: 20, textAlign: 'right' },
 });
