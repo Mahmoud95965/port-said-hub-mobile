@@ -14,11 +14,10 @@
 // (React Native fetch does not manage cookies on its own).
 //
 // Google sign-in IS wired here (via the website's bridge — see below).
-// It needs one Supabase dashboard step by Mahmoud before it works
-// end-to-end: add `portsaidhub://auth/callback` to the Supabase Auth
-// redirect allow-list. Until then the button shows the exact missing
-// step instead of failing silently. Email sign-in works with the same
-// account as the website.
+// Supabase dashboard step (redirect allow-list entry
+// `portsaidhub://auth/callback`) is done — Mahmoud added it 9 Dec 2026.
+// The OAuth return lands on the app/auth/callback route, which completes
+// the sign-in; email sign-in works with the same account as the website.
 //
 // How it ends in the WEBSITE session (not a Supabase Auth identity):
 // the app opens the Supabase Google OAuth URL in the system browser
@@ -51,12 +50,19 @@ import { supabase } from './supabase';
 // Android: lets the auth session finish and return to the app.
 WebBrowser.maybeCompleteAuthSession();
 
-/** Must match the app scheme in app.json AND the Supabase Auth
- * redirect allow-list (dashboard step — only Mahmoud can add it). */
+/** Must match the app scheme in app.json, the Supabase Auth redirect
+ * allow-list, and the app/auth/callback route that catches the return. */
 export const GOOGLE_REDIRECT_URL = 'portsaidhub://auth/callback';
 
 const SESSION_KEY = 'ps_session_token';
 const DEVICE_KEY = 'ps_device_id';
+
+// One completion per Google authorization code. The OAuth return reaches
+// the app twice — the pending openAuthSessionAsync promise resolves AND
+// Expo Router opens the /auth/callback route for the same deep link — so
+// both paths share one completion and the PKCE code is never exchanged
+// twice.
+const googleCompletions = new Map<string, Promise<GoogleAuthResult>>();
 
 // Same user shape the website's /api/auth/* endpoints return.
 export interface SiteUser {
@@ -246,6 +252,13 @@ interface AuthContextValue {
   signIn: (identifier: string, password: string) => Promise<AuthResult>;
   signUp: (fields: RegisterFields) => Promise<AuthResult>;
   signInWithGoogle: () => Promise<GoogleAuthResult>;
+  /** Complete a Google sign-in from a PKCE authorization code (shared by
+   * the in-app browser flow and the /auth/callback route). */
+  completeGoogleSignIn: (code: string) => Promise<GoogleAuthResult>;
+  /** Google identity awaiting registration (the bridge said the email has
+   * no website account yet) — the Account screen pre-fills the form
+   * from it. Cleared on sign-out. */
+  pendingGoogleRegistration: { email: string; name: string } | null;
   signOut: () => Promise<void>;
   refresh: () => Promise<void>;
 }
@@ -255,6 +268,10 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<SiteUser | null>(null);
   const [loading, setLoading] = useState(true);
+  const [pendingGoogleRegistration, setPendingGoogleRegistration] = useState<{
+    email: string;
+    name: string;
+  } | null>(null);
 
   // All setState calls happen in promise continuations (after the first
   // await) — never synchronously, so an effect may call this.
@@ -367,6 +384,82 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  // Shared completion for a Google sign-in from a PKCE authorization
+  // code: exchange it for a Supabase session, bridge the verified
+  // identity to the website session, and store the ps_session cookie
+  // exactly like an email sign-in. Called both by signInWithGoogle
+  // (pending browser session) and by the /auth/callback route (deep
+  // link) — the map above makes concurrent calls for the same code
+  // share one completion.
+  const completeGoogleSignIn = useCallback(async (code: string): Promise<GoogleAuthResult> => {
+    const inFlight = googleCompletions.get(code);
+    if (inFlight) return inFlight;
+    const run = (async (): Promise<GoogleAuthResult> => {
+      try {
+        if (!supabase) {
+          return {
+            ok: false,
+            message: 'تسجيل الدخول بـ Google مش مفعّل — بيانات Supabase ناقصة في التطبيق.',
+          };
+        }
+        // If the code was already exchanged (by the other path racing
+        // this one, or by an earlier attempt), the Supabase session is
+        // already stored — reuse its access token instead of exchanging
+        // the code a second time.
+        let accessToken: string | undefined;
+        try {
+          const { data } = await supabase.auth.getSession();
+          accessToken = data.session?.access_token;
+        } catch {
+          accessToken = undefined;
+        }
+        if (!accessToken) {
+          const { data: exchanged, error: exchangeError } =
+            await supabase.auth.exchangeCodeForSession(code);
+          if (exchangeError || !exchanged.session?.access_token) {
+            return { ok: false, message: 'تعذّر إكمال تسجيل الدخول بـ Google — جرّب تاني.' };
+          }
+          accessToken = exchanged.session.access_token;
+        }
+        // Bridge the verified Google identity to the website session —
+        // same endpoint the website's /auth/callback page calls. The
+        // server verifies the token and seals the ps_session cookie for
+        // the website account matching this Google email.
+        const { res, data: bridged } = await callWebsiteApi('/api/auth/google', {
+          method: 'POST',
+          body: { accessToken },
+        });
+        if (!res.ok || bridged.ok !== true) {
+          return { ok: false, message: apiMessage(bridged, 'تعذّر تسجيل الدخول بـ Google.') };
+        }
+        if (bridged.exists === false) {
+          // First-time Google user: no website account yet. The Account
+          // screen pre-fills the register form with this identity.
+          const google = bridged.google as { email?: unknown; name?: unknown } | undefined;
+          const identity = {
+            email: typeof google?.email === 'string' ? google.email : '',
+            name: typeof google?.name === 'string' ? google.name : '',
+          };
+          setPendingGoogleRegistration(identity);
+          return { ok: false, needsRegistration: true, google: identity };
+        }
+        const token = extractSessionToken(res.headers);
+        if (token) await storeSessionToken(token);
+        const signedIn = toSiteUser(bridged.user);
+        if (signedIn) setUser(signedIn);
+        return { ok: true };
+      } catch {
+        return { ok: false, message: 'تعذر الاتصال — اتأكد من النت وجرّب تاني.' };
+      }
+    })();
+    googleCompletions.set(code, run);
+    try {
+      return await run;
+    } finally {
+      googleCompletions.delete(code);
+    }
+  }, []);
+
   const signInWithGoogle = useCallback(async (): Promise<GoogleAuthResult> => {
     if (Platform.OS === 'web') {
       return {
@@ -413,47 +506,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return { ok: false, message: 'تم إلغاء تسجيل الدخول بـ Google أو تعذّر إكماله.' };
       }
 
-      // 3. Exchange the PKCE code for a Supabase session in-app.
-      const { data: exchanged, error: exchangeError } =
-        await supabase.auth.exchangeCodeForSession(code);
-      const accessToken = exchanged.session?.access_token;
-      if (exchangeError || !accessToken) {
-        return { ok: false, message: 'تعذّر إكمال تسجيل الدخول بـ Google — جرّب تاني.' };
-      }
-
-      // 4. Bridge the verified Google identity to the website session —
-      // same endpoint the website's /auth/callback page calls. The
-      // server verifies the token and seals the ps_session cookie for
-      // the website account matching this Google email.
-      const { res, data: bridged } = await callWebsiteApi('/api/auth/google', {
-        method: 'POST',
-        body: { accessToken },
-      });
-      if (!res.ok || bridged.ok !== true) {
-        return { ok: false, message: apiMessage(bridged, 'تعذّر تسجيل الدخول بـ Google.') };
-      }
-      if (bridged.exists === false) {
-        // First-time Google user: no website account yet. The Account
-        // screen pre-fills the register form with this identity.
-        const google = bridged.google as { email?: unknown; name?: unknown } | undefined;
-        return {
-          ok: false,
-          needsRegistration: true,
-          google: {
-            email: typeof google?.email === 'string' ? google.email : '',
-            name: typeof google?.name === 'string' ? google.name : '',
-          },
-        };
-      }
-      const token = extractSessionToken(res.headers);
-      if (token) await storeSessionToken(token);
-      const signedIn = toSiteUser(bridged.user);
-      if (signedIn) setUser(signedIn);
-      return { ok: true };
+      // 3. Exchange the PKCE code and bridge to the website session.
+      // Shared with the /auth/callback route, which the same deep link
+      // also opens — one completion per code, never exchanged twice
+      // (see completeGoogleSignIn).
+      return completeGoogleSignIn(code);
     } catch {
       return { ok: false, message: 'تعذر الاتصال — اتأكد من النت وجرّب تاني.' };
     }
-  }, []);
+  }, [completeGoogleSignIn]);
 
   const signOut = useCallback(async () => {
     const token = await getSessionToken();
@@ -468,12 +529,33 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // Best effort — the website session is the one that matters.
     }
     await clearSessionToken();
+    setPendingGoogleRegistration(null);
     setUser(null);
   }, []);
 
   const value = useMemo<AuthContextValue>(
-    () => ({ user, loading, signIn, signUp, signInWithGoogle, signOut, refresh }),
-    [user, loading, signIn, signUp, signInWithGoogle, signOut, refresh],
+    () => ({
+      user,
+      loading,
+      signIn,
+      signUp,
+      signInWithGoogle,
+      completeGoogleSignIn,
+      pendingGoogleRegistration,
+      signOut,
+      refresh,
+    }),
+    [
+      user,
+      loading,
+      signIn,
+      signUp,
+      signInWithGoogle,
+      completeGoogleSignIn,
+      pendingGoogleRegistration,
+      signOut,
+      refresh,
+    ],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

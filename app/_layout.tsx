@@ -31,6 +31,14 @@ export default function RootLayout() {
         }}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen
+          name="auth/callback"
+          options={{
+            title: 'تسجيل الدخول بـ Google',
+            headerTitle: () => <AppHeader title="تسجيل الدخول بـ Google" />,
+            headerBackTitle: 'رجوع',
+          }}
+        />
+        <Stack.Screen
           name="place/[id]"
           options={{
             title: 'تفاصيل المكان',
