@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { FontAwesome5 } from '@expo/vector-icons';
-import { CATEGORIES, colors, type CategoryCode } from '../lib/theme';
+import { CATEGORIES, colors, shadows, type CategoryCode } from '../lib/theme';
 
 interface Props {
   onSelect: (code: CategoryCode) => void;
@@ -35,22 +35,23 @@ const styles = StyleSheet.create({
   tile: {
     width: '31%',
     backgroundColor: colors.surface,
-    borderRadius: 16,
+    borderRadius: 18,
     borderWidth: 1,
     borderColor: colors.line,
-    paddingVertical: 14,
+    paddingVertical: 16,
     paddingHorizontal: 6,
     alignItems: 'center',
     marginBottom: 12,
+    ...shadows.card,
   },
   pressed: { opacity: 0.7 },
   iconBox: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
+    width: 52,
+    height: 52,
+    borderRadius: 26,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 8,
+    marginBottom: 10,
   },
-  label: { fontSize: 13, fontWeight: '700', color: colors.ink, textAlign: 'center' },
+  label: { fontSize: 13, fontWeight: '800', color: colors.ink, textAlign: 'center' },
 });

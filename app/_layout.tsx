@@ -3,6 +3,7 @@ import { I18nManager } from 'react-native';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { colors } from '@/lib/theme';
+import { AppHeader } from '@/components/AppHeader';
 import { AuthProvider } from '@/lib/auth';
 
 // Arabic-first RTL for the whole app (same as the website's RTL layout).
@@ -31,19 +32,67 @@ export default function RootLayout() {
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen
           name="place/[id]"
-          options={{ title: 'تفاصيل المكان', headerBackTitle: 'رجوع' }}
+          options={{
+            title: 'تفاصيل المكان',
+            headerTitle: () => <AppHeader title="تفاصيل المكان" />,
+            headerBackTitle: 'رجوع',
+          }}
         />
         <Stack.Screen
           name="offer/[id]"
-          options={{ title: 'تفاصيل العرض', headerBackTitle: 'رجوع' }}
+          options={{
+            title: 'تفاصيل العرض',
+            headerTitle: () => <AppHeader title="تفاصيل العرض" />,
+            headerBackTitle: 'رجوع',
+          }}
         />
         <Stack.Screen
           name="scan"
-          options={{ title: 'مسح QR', headerBackTitle: 'رجوع' }}
+          options={{
+            title: 'مسح QR',
+            headerTitle: () => <AppHeader title="مسح QR" />,
+            headerBackTitle: 'رجوع',
+          }}
         />
         <Stack.Screen
           name="map"
-          options={{ title: 'الخريطة', headerBackTitle: 'رجوع' }}
+          options={{
+            title: 'الخريطة',
+            headerTitle: () => <AppHeader title="الخريطة" />,
+            headerBackTitle: 'رجوع',
+          }}
+        />
+        <Stack.Screen
+          name="feedback"
+          options={{
+            title: 'شكاوى واقتراحات',
+            headerTitle: () => <AppHeader title="شكاوى واقتراحات" />,
+            headerBackTitle: 'رجوع',
+          }}
+        />
+        <Stack.Screen
+          name="admin"
+          options={{
+            title: 'لوحة تحكم المسؤول',
+            headerTitle: () => <AppHeader title="لوحة تحكم المسؤول" />,
+            headerBackTitle: 'رجوع',
+          }}
+        />
+        <Stack.Screen
+          name="partners"
+          options={{
+            title: 'بوابة التجار',
+            headerTitle: () => <AppHeader title="بوابة التجار" />,
+            headerBackTitle: 'رجوع',
+          }}
+        />
+        <Stack.Screen
+          name="partner-claims"
+          options={{
+            title: 'مطالبات العرض',
+            headerTitle: () => <AppHeader title="مطالبات العرض" />,
+            headerBackTitle: 'رجوع',
+          }}
         />
       </Stack>
     </AuthProvider>

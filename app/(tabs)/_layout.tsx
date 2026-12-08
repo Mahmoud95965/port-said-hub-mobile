@@ -1,6 +1,7 @@
 import { Tabs } from 'expo-router';
 import { FontAwesome5 } from '@expo/vector-icons';
 import { colors } from '@/lib/theme';
+import { AppHeader } from '@/components/AppHeader';
 
 export default function TabLayout() {
   return (
@@ -17,6 +18,7 @@ export default function TabLayout() {
         name="index"
         options={{
           title: 'الرئيسية',
+          headerTitle: () => <AppHeader title="بورسعيد هب" />,
           tabBarIcon: ({ color, size }) => (
             <FontAwesome5 name="home" size={size} color={color} solid />
           ),
@@ -26,6 +28,7 @@ export default function TabLayout() {
         name="explore"
         options={{
           title: 'استكشف',
+          headerTitle: () => <AppHeader title="استكشف بورسعيد" />,
           tabBarIcon: ({ color, size }) => (
             <FontAwesome5 name="compass" size={size} color={color} solid />
           ),
@@ -35,6 +38,7 @@ export default function TabLayout() {
         name="offers"
         options={{
           title: 'العروض',
+          headerTitle: () => <AppHeader title="العروض والخصومات" />,
           tabBarIcon: ({ color, size }) => (
             <FontAwesome5 name="percent" size={size} color={color} solid />
           ),
@@ -44,6 +48,7 @@ export default function TabLayout() {
         name="assistant"
         options={{
           title: 'المساعد',
+          headerTitle: () => <AppHeader title="مساعد بورسعيد الذكي" />,
           tabBarIcon: ({ color, size }) => (
             <FontAwesome5 name="robot" size={size} color={color} solid />
           ),
@@ -53,6 +58,7 @@ export default function TabLayout() {
         name="transport"
         options={{
           title: 'المواصلات',
+          headerTitle: () => <AppHeader title="المواصلات" />,
           tabBarIcon: ({ color, size }) => (
             <FontAwesome5 name="bus" size={size} color={color} solid />
           ),
@@ -62,6 +68,7 @@ export default function TabLayout() {
         name="account"
         options={{
           title: 'حسابي',
+          headerTitle: () => <AppHeader title="حسابي" />,
           tabBarIcon: ({ color, size }) => (
             <FontAwesome5 name="user" size={size} color={color} solid />
           ),

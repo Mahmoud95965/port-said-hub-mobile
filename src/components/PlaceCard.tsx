@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { FontAwesome5 } from '@expo/vector-icons';
-import { categoryByCode, colors } from '../lib/theme';
+import { categoryByCode, colors, shadows } from '../lib/theme';
 import type { Place } from '../lib/types';
 
 interface Props {
@@ -26,7 +26,7 @@ export function PlaceCard({ place, onPress }: Props) {
         </Text>
         {place.rating != null ? (
           <Text style={styles.rating}>
-            ★ {place.rating.toFixed(1)}
+            <Text style={styles.star}>★</Text> {place.rating.toFixed(1)}
             {place.reviewsCount != null ? ` (${place.reviewsCount})` : ''}
           </Text>
         ) : null}
@@ -45,30 +45,32 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: colors.surface,
-    borderRadius: 16,
+    borderRadius: 18,
     borderWidth: 1,
     borderColor: colors.line,
-    padding: 12,
-    marginBottom: 10,
+    padding: 14,
+    marginBottom: 12,
+    ...shadows.card,
   },
   pressed: { opacity: 0.7 },
   iconBox: {
-    width: 52,
-    height: 52,
-    borderRadius: 14,
+    width: 56,
+    height: 56,
+    borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
     marginEnd: 12,
   },
   body: { flex: 1 },
-  name: { fontSize: 16, fontWeight: '700', color: colors.ink, textAlign: 'left' },
-  meta: { fontSize: 13, color: colors.muted, marginTop: 2, textAlign: 'left' },
-  rating: { fontSize: 13, color: colors.ink, marginTop: 2, textAlign: 'left' },
+  name: { fontSize: 16, fontWeight: '800', color: colors.ink, textAlign: 'left' },
+  meta: { fontSize: 13, color: colors.muted, marginTop: 3, textAlign: 'left' },
+  rating: { fontSize: 13, fontWeight: '700', color: colors.ink, marginTop: 4, textAlign: 'left' },
+  star: { color: colors.star },
   discount: {
     backgroundColor: colors.gold,
     borderRadius: 999,
     paddingHorizontal: 10,
     paddingVertical: 5,
   },
-  discountText: { fontSize: 12, fontWeight: '800', color: colors.navyDeep },
+  discountText: { fontSize: 12, fontWeight: '900', color: colors.navyDeep },
 });

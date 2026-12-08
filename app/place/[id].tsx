@@ -11,7 +11,7 @@ import {
 import { useLocalSearchParams } from 'expo-router';
 import { FontAwesome5 } from '@expo/vector-icons';
 import { fetchPlaceById } from '@/lib/places';
-import { categoryByCode, colors } from '@/lib/theme';
+import { categoryByCode, colors, shadows } from '@/lib/theme';
 import type { Place } from '@/lib/types';
 
 export default function PlaceDetailScreen() {
@@ -49,35 +49,50 @@ export default function PlaceDetailScreen() {
   const cat = categoryByCode(place.cat);
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      <View style={[styles.badge, { backgroundColor: (cat?.color ?? colors.navy) + '1A' }]}>
-        <Text style={[styles.badgeText, { color: cat?.color ?? colors.navy }]}>
-          {cat?.title ?? place.cat}
-          {place.typeAr ? ` · ${place.typeAr}` : ''}
-        </Text>
+      <View style={styles.hero}>
+        <View style={[styles.heroIcon, { backgroundColor: (cat?.color ?? colors.navy) + '33' }]}>
+          <FontAwesome5 name={cat?.icon ?? 'map-marker-alt'} size={30} color={colors.gold} solid />
+        </View>
+        <View style={styles.heroText}>
+          <Text style={styles.name}>{place.name}</Text>
+          <Text style={styles.area}>{place.area}</Text>
+        </View>
+        <View style={styles.badge}>
+          <Text style={styles.badgeText}>
+            {cat?.title ?? place.cat}
+            {place.typeAr ? ` · ${place.typeAr}` : ''}
+          </Text>
+        </View>
       </View>
-      <Text style={styles.name}>{place.name}</Text>
-      <Text style={styles.area}>{place.area}</Text>
       {place.rating != null ? (
-        <Text style={styles.rating}>
-          ★ {place.rating.toFixed(1)}
-          {place.reviewsCount != null ? ` (${place.reviewsCount} تقييم)` : ''}
-        </Text>
-      ) : null}
-      {place.description ? <Text style={styles.description}>{place.description}</Text> : null}
-      {place.address ? (
-        <View style={styles.row}>
-          <FontAwesome5 name="map-marker-alt" size={15} color={colors.muted} solid />
-          <Text style={styles.rowText}>{place.address}</Text>
+        <View style={styles.ratingRow}>
+          <Text style={styles.star}>★</Text>
+          <Text style={styles.ratingText}>
+            {place.rating.toFixed(1)}
+            {place.reviewsCount != null ? ` (${place.reviewsCount} تقييم)` : ''}
+          </Text>
         </View>
       ) : null}
-      {place.hours ? (
-        <View style={styles.row}>
-          <FontAwesome5 name="clock" size={15} color={colors.muted} solid />
-          <Text style={styles.rowText}>{place.hours}</Text>
+      {place.description ? <Text style={styles.description}>{place.description}</Text> : null}
+      {place.address || place.hours ? (
+        <View style={styles.infoCard}>
+          {place.address ? (
+            <View style={styles.row}>
+              <FontAwesome5 name="map-marker-alt" size={15} color={colors.teal} solid />
+              <Text style={styles.rowText}>{place.address}</Text>
+            </View>
+          ) : null}
+          {place.hours ? (
+            <View style={styles.row}>
+              <FontAwesome5 name="clock" size={15} color={colors.teal} solid />
+              <Text style={styles.rowText}>{place.hours}</Text>
+            </View>
+          ) : null}
         </View>
       ) : null}
       {place.discount > 0 ? (
         <View style={styles.offerBox}>
+          <FontAwesome5 name="percent" size={16} color={colors.navyDeep} solid />
           <Text style={styles.offerText}>خصم {place.discount}% على هذا المكان</Text>
         </View>
       ) : null}
@@ -105,26 +120,64 @@ export default function PlaceDetailScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.paper },
-  content: { padding: 20 },
+  content: { padding: 16, paddingBottom: 32 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.paper },
   error: { color: colors.danger, fontSize: 15 },
-  badge: { alignSelf: 'flex-start', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },
-  badgeText: { fontSize: 13, fontWeight: '800' },
-  name: { fontSize: 24, fontWeight: '900', color: colors.ink, marginTop: 12, textAlign: 'left' },
-  area: { fontSize: 15, color: colors.muted, marginTop: 4, textAlign: 'left' },
-  rating: { fontSize: 15, color: colors.ink, marginTop: 8, textAlign: 'left' },
-  description: { fontSize: 15, color: colors.ink, lineHeight: 24, marginTop: 14, textAlign: 'left' },
-  row: { flexDirection: 'row', alignItems: 'center', marginTop: 12 },
-  rowText: { fontSize: 14, color: colors.ink, marginStart: 8, flex: 1, textAlign: 'left' },
+  hero: {
+    backgroundColor: colors.navyDeep,
+    borderRadius: 20,
+    padding: 18,
+    ...shadows.raised,
+  },
+  heroIcon: {
+    width: 64,
+    height: 64,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 12,
+  },
+  heroText: { gap: 2 },
+  badge: {
+    alignSelf: 'flex-start',
+    backgroundColor: colors.gold,
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    marginTop: 12,
+  },
+  badgeText: { fontSize: 13, fontWeight: '900', color: colors.navyDeep },
+  name: { fontSize: 24, fontWeight: '900', color: colors.white, textAlign: 'left' },
+  area: { fontSize: 15, color: colors.goldLight, marginTop: 4, textAlign: 'left' },
+  ratingRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 14 },
+  star: { fontSize: 18, color: colors.star },
+  ratingText: { fontSize: 15, fontWeight: '800', color: colors.ink },
+  description: { fontSize: 15, color: colors.ink, lineHeight: 26, marginTop: 16, textAlign: 'left' },
+  infoCard: {
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.line,
+    borderRadius: 16,
+    padding: 14,
+    marginTop: 16,
+    gap: 12,
+    ...shadows.card,
+  },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  rowText: { fontSize: 14, color: colors.ink, flex: 1, textAlign: 'left', lineHeight: 20 },
   offerBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
     backgroundColor: colors.gold + '33',
     borderWidth: 1,
     borderColor: colors.gold,
-    borderRadius: 14,
-    padding: 12,
+    borderRadius: 16,
+    padding: 14,
     marginTop: 16,
   },
-  offerText: { fontSize: 15, fontWeight: '800', color: colors.navyDeep, textAlign: 'center' },
+  offerText: { fontSize: 15, fontWeight: '900', color: colors.navyDeep, textAlign: 'center' },
   actions: { flexDirection: 'row', gap: 12, marginTop: 20 },
   button: {
     flex: 1,
@@ -132,8 +185,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    borderRadius: 14,
-    paddingVertical: 13,
+    borderRadius: 16,
+    paddingVertical: 15,
+    ...shadows.card,
   },
   callButton: { backgroundColor: colors.teal },
   dirButton: { backgroundColor: colors.navy },

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
+  Image,
   RefreshControl,
   StyleSheet,
   Text,
@@ -11,7 +12,8 @@ import { router } from 'expo-router';
 import { CategoryGrid } from '@/components/CategoryGrid';
 import { PlaceCard } from '@/components/PlaceCard';
 import { fetchPlaces } from '@/lib/places';
-import { colors, type CategoryCode } from '@/lib/theme';
+import { colors, shadows, type CategoryCode } from '@/lib/theme';
+import { LOGO_MARK_URI } from '@/lib/logoImage';
 import type { Place } from '@/lib/types';
 
 export default function HomeScreen() {
@@ -79,8 +81,11 @@ export default function HomeScreen() {
       ListHeaderComponent={
         <>
           <View style={styles.hero}>
-            <Text style={styles.heroTitle}>بورسعيد هب</Text>
-            <Text style={styles.heroSubtitle}>دليلك لبورسعيد — أماكن، مطاعم، عروض ومواصلات</Text>
+            <Image source={{ uri: LOGO_MARK_URI }} style={styles.heroLogo} />
+            <View style={styles.heroText}>
+              <Text style={styles.heroTitle}>بورسعيد هب</Text>
+              <Text style={styles.heroSubtitle}>دليلك لبورسعيد — أماكن، مطاعم، عروض ومواصلات</Text>
+            </View>
           </View>
           <Text style={styles.sectionTitle}>التصنيفات</Text>
           <CategoryGrid onSelect={openCategory} />
@@ -102,13 +107,19 @@ export default function HomeScreen() {
 const styles = StyleSheet.create({
   list: { padding: 16, paddingBottom: 32 },
   hero: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
     backgroundColor: colors.navyDeep,
     borderRadius: 20,
-    padding: 20,
+    padding: 18,
     marginBottom: 20,
+    ...shadows.raised,
   },
+  heroLogo: { width: 64, height: 64, borderRadius: 16 },
+  heroText: { flex: 1 },
   heroTitle: { fontSize: 28, fontWeight: '900', color: colors.white, textAlign: 'left' },
-  heroSubtitle: { fontSize: 15, color: colors.goldLight, marginTop: 6, textAlign: 'left' },
+  heroSubtitle: { fontSize: 14, color: colors.goldLight, marginTop: 4, textAlign: 'left', lineHeight: 20 },
   loader: { marginVertical: 20 },
   sectionTitle: { fontSize: 19, fontWeight: '800', color: colors.ink, marginBottom: 12, textAlign: 'left' },
   error: { color: colors.danger, textAlign: 'center', marginVertical: 12 },

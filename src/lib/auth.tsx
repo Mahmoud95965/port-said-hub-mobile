@@ -13,12 +13,25 @@
 // AsyncStorage, sending it back as a `Cookie: ps_session=...` header
 // (React Native fetch does not manage cookies on its own).
 //
-// Google sign-in is NOT wired here yet: the website's Google flow needs a
-// Supabase Auth OAuth redirect to https://port-said-hub.site/auth/callback
-// (a web page that exchanges the PKCE code in the browser), and an app
-// redirect (portsaidhub://auth/callback) is not in the Supabase redirect
-// allow-list — a dashboard step only Mahmoud can do. See the note on the
-// Account screen. Email sign-in works with the same account as the website.
+// Google sign-in IS wired here (via the website's bridge — see below).
+// It needs one Supabase dashboard step by Mahmoud before it works
+// end-to-end: add `portsaidhub://auth/callback` to the Supabase Auth
+// redirect allow-list. Until then the button shows the exact missing
+// step instead of failing silently. Email sign-in works with the same
+// account as the website.
+//
+// How it ends in the WEBSITE session (not a Supabase Auth identity):
+// the app opens the Supabase Google OAuth URL in the system browser
+// (expo-web-browser) with redirect `portsaidhub://auth/callback`,
+// exchanges the PKCE code in-app for a Supabase session, then POSTs
+// that session's access token to the website's POST /api/auth/google —
+// the same bridge the website's /auth/callback page uses. The server
+// verifies the token, looks the Google email up in the custom `users`
+// table, and seals the ps_session cookie when the account exists. The
+// app stores that cookie value exactly like an email sign-in, so
+// offer claims work the same way. A first-time Google user (no website
+// account yet) gets their name/email pre-filled into the app's
+// register form, same as the website's Google signup form.
 
 import {
   createContext,
@@ -29,8 +42,18 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as WebBrowser from 'expo-web-browser';
 import { SITE_URL } from './site';
+import { supabase } from './supabase';
+
+// Android: lets the auth session finish and return to the app.
+WebBrowser.maybeCompleteAuthSession();
+
+/** Must match the app scheme in app.json AND the Supabase Auth
+ * redirect allow-list (dashboard step — only Mahmoud can add it). */
+export const GOOGLE_REDIRECT_URL = 'portsaidhub://auth/callback';
 
 const SESSION_KEY = 'ps_session_token';
 const DEVICE_KEY = 'ps_device_id';
@@ -70,6 +93,14 @@ export interface RegisterFields {
 export interface AuthResult {
   ok: boolean;
   message?: string;
+}
+
+export interface GoogleAuthResult extends AuthResult {
+  /** User closed the browser / dismissed the flow — not an error. */
+  cancelled?: boolean;
+  /** Google email has no website account yet — complete registration. */
+  needsRegistration?: boolean;
+  google?: { email: string; name: string };
 }
 
 /** Same strong-password rules as the website (src/lib/auth/admin.ts). */
@@ -214,6 +245,7 @@ interface AuthContextValue {
   loading: boolean;
   signIn: (identifier: string, password: string) => Promise<AuthResult>;
   signUp: (fields: RegisterFields) => Promise<AuthResult>;
+  signInWithGoogle: () => Promise<GoogleAuthResult>;
   signOut: () => Promise<void>;
   refresh: () => Promise<void>;
 }
@@ -335,6 +367,94 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  const signInWithGoogle = useCallback(async (): Promise<GoogleAuthResult> => {
+    if (Platform.OS === 'web') {
+      return {
+        ok: false,
+        message: 'تسجيل الدخول بـ Google متاح من تطبيق الموبايل — جرّبه من التطبيق مش من المتصفح.',
+      };
+    }
+    if (!supabase) {
+      return { ok: false, message: 'تسجيل الدخول بـ Google مش مفعّل — بيانات Supabase ناقصة في التطبيق.' };
+    }
+    try {
+      // 1. Ask Supabase for the Google OAuth URL (PKCE; the code verifier
+      // is stored in AsyncStorage by the Supabase client). The browser
+      // redirect is skipped so WE open the URL and catch the return.
+      const { data, error } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: { redirectTo: GOOGLE_REDIRECT_URL, skipBrowserRedirect: true },
+      });
+      if (error || !data.url) {
+        // The common cause is the missing dashboard step: the redirect
+        // URL is not in Supabase's allow-list yet.
+        return {
+          ok: false,
+          message:
+            'تعذّر بدء تسجيل الدخول بـ Google — غالبًا لسه ناقص إضافة رابط العودة portsaidhub://auth/callback في لوحة تحكم Supabase. دخول الإيميل شغال عادي.',
+        };
+      }
+
+      // 2. System browser → Google consent → back to the app scheme.
+      const result = await WebBrowser.openAuthSessionAsync(data.url, GOOGLE_REDIRECT_URL);
+      if (result.type !== 'success' || !result.url) {
+        return { ok: false, cancelled: true };
+      }
+      let code: string | null = null;
+      let oauthError: string | null = null;
+      try {
+        const params = new URL(result.url).searchParams;
+        code = params.get('code');
+        oauthError = params.get('error');
+      } catch {
+        code = null;
+      }
+      if (oauthError || !code) {
+        return { ok: false, message: 'تم إلغاء تسجيل الدخول بـ Google أو تعذّر إكماله.' };
+      }
+
+      // 3. Exchange the PKCE code for a Supabase session in-app.
+      const { data: exchanged, error: exchangeError } =
+        await supabase.auth.exchangeCodeForSession(code);
+      const accessToken = exchanged.session?.access_token;
+      if (exchangeError || !accessToken) {
+        return { ok: false, message: 'تعذّر إكمال تسجيل الدخول بـ Google — جرّب تاني.' };
+      }
+
+      // 4. Bridge the verified Google identity to the website session —
+      // same endpoint the website's /auth/callback page calls. The
+      // server verifies the token and seals the ps_session cookie for
+      // the website account matching this Google email.
+      const { res, data: bridged } = await callWebsiteApi('/api/auth/google', {
+        method: 'POST',
+        body: { accessToken },
+      });
+      if (!res.ok || bridged.ok !== true) {
+        return { ok: false, message: apiMessage(bridged, 'تعذّر تسجيل الدخول بـ Google.') };
+      }
+      if (bridged.exists === false) {
+        // First-time Google user: no website account yet. The Account
+        // screen pre-fills the register form with this identity.
+        const google = bridged.google as { email?: unknown; name?: unknown } | undefined;
+        return {
+          ok: false,
+          needsRegistration: true,
+          google: {
+            email: typeof google?.email === 'string' ? google.email : '',
+            name: typeof google?.name === 'string' ? google.name : '',
+          },
+        };
+      }
+      const token = extractSessionToken(res.headers);
+      if (token) await storeSessionToken(token);
+      const signedIn = toSiteUser(bridged.user);
+      if (signedIn) setUser(signedIn);
+      return { ok: true };
+    } catch {
+      return { ok: false, message: 'تعذر الاتصال — اتأكد من النت وجرّب تاني.' };
+    }
+  }, []);
+
   const signOut = useCallback(async () => {
     const token = await getSessionToken();
     try {
@@ -342,13 +462,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } catch {
       // Best effort — the local session is cleared regardless.
     }
+    try {
+      await supabase?.auth.signOut();
+    } catch {
+      // Best effort — the website session is the one that matters.
+    }
     await clearSessionToken();
     setUser(null);
   }, []);
 
   const value = useMemo<AuthContextValue>(
-    () => ({ user, loading, signIn, signUp, signOut, refresh }),
-    [user, loading, signIn, signUp, signOut, refresh],
+    () => ({ user, loading, signIn, signUp, signInWithGoogle, signOut, refresh }),
+    [user, loading, signIn, signUp, signInWithGoogle, signOut, refresh],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

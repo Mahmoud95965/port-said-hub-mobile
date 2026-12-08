@@ -12,7 +12,7 @@ import {
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { FontAwesome5 } from '@expo/vector-icons';
-import { colors } from '@/lib/theme';
+import { colors, shadows } from '@/lib/theme';
 import { formatCooldownArabic } from '@/lib/site';
 import { claimOffer, fetchOfferById, type ClaimOutcome, type Offer } from '@/lib/offers';
 import { fetchPlaceById } from '@/lib/places';
@@ -106,6 +106,9 @@ export default function OfferDetailScreen() {
           {offer.tiers.map((tier, i) => (
             <View key={`${tier.label}-${i}`} style={styles.tier}>
               <View style={styles.tierTop}>
+                <View style={styles.tierNum}>
+                  <Text style={styles.tierNumText}>{i + 1}</Text>
+                </View>
                 <Text style={styles.tierDiscount}>
                   {tier.discount}%{tier.free_hour ? ' + ساعة مجانية' : ''}
                 </Text>
@@ -180,13 +183,23 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.line,
-    borderRadius: 14,
+    borderRadius: 16,
     padding: 14,
+    ...shadows.card,
   },
-  tierTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  tierDiscount: { fontSize: 16, fontWeight: '900', color: colors.teal },
+  tierTop: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  tierNum: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: colors.gold,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  tierNumText: { fontSize: 14, fontWeight: '900', color: colors.navyDeep },
+  tierDiscount: { flex: 1, fontSize: 17, fontWeight: '900', color: colors.teal },
   tierIndex: { fontSize: 13, fontWeight: '700', color: colors.muted },
-  tierLabel: { fontSize: 14, color: colors.ink, lineHeight: 22, marginTop: 6, textAlign: 'right' },
+  tierLabel: { fontSize: 14, color: colors.ink, lineHeight: 22, marginTop: 8, textAlign: 'right' },
   tierNote: { fontSize: 13, color: colors.navyDeep, marginTop: 6, textAlign: 'right' },
   placeCard: {
     flexDirection: 'row',
@@ -195,8 +208,9 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.line,
-    borderRadius: 14,
+    borderRadius: 16,
     padding: 14,
+    ...shadows.card,
   },
   placeText: { flex: 1 },
   placeName: { fontSize: 15, fontWeight: '800', color: colors.ink, textAlign: 'right' },
@@ -209,11 +223,12 @@ const styles = StyleSheet.create({
     padding: 14,
   },
   claimButton: {
-    backgroundColor: colors.teal,
-    borderRadius: 14,
-    paddingVertical: 15,
+    backgroundColor: colors.navy,
+    borderRadius: 16,
+    paddingVertical: 16,
     alignItems: 'center',
     marginTop: 4,
+    ...shadows.raised,
   },
   buttonDisabled: { opacity: 0.6 },
   claimButtonText: { color: colors.white, fontSize: 16, fontWeight: '800' },
