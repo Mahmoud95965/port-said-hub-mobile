@@ -15,6 +15,10 @@
 # phone, uninstall it first, then install v1.1.0.
 # Note: no separate Android SDK setup step — the ubuntu-latest runner
 # already ships the Android SDK (ANDROID_HOME is preconfigured).
+# Note: app.json points at assets/images/*.png, but the repo carries no
+# binary image files — the adopted logo lives as a base64 data URI in
+# src/lib/logoImage.ts. The "Generate icon assets" step below decodes
+# that data URI into the icon files expo prebuild expects.
 
 name: Build Android APK
 
@@ -35,7 +39,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: "22"
           cache: npm
 
       - name: Set up Java 17
@@ -55,6 +59,25 @@ jobs:
           fi
         env:
           EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_ANON_KEY }}
+
+      - name: Generate icon assets from bundled logo
+        run: |
+          node --input-type=module -e "
+          import fs from 'node:fs';
+          const src = fs.readFileSync('src/lib/logoImage.ts', 'utf8');
+          const m = src.match(/data:image\/jpeg;base64,([A-Za-z0-9+/=]+)/);
+          if (m === null) { console.error('LOGO_MARK_URI not found in src/lib/logoImage.ts'); process.exit(1); }
+          const jpeg = Buffer.from(m[1], 'base64');
+          const files = ['icon.png', 'android-icon-foreground.png', 'android-icon-background.png', 'android-icon-monochrome.png', 'favicon.png', 'splash-icon.png'];
+          fs.mkdirSync('assets/images', { recursive: true });
+          function writeAll(buf) {
+            for (const name of files) {
+              fs.writeFileSync('assets/images/' + name, buf);
+              console.log('Wrote assets/images/' + name + ' (' + buf.length + ' bytes).');
+            }
+          }
+          import('sharp').then(function (mod) { return mod.default(jpeg).png().toBuffer(); }).then(function (png) { console.log('Converted logo artwork to PNG via sharp.'); writeAll(png); }).catch(function (e) { console.log('sharp unavailable, using logo bytes as-is: ' + e.message); writeAll(jpeg); });
+          "
 
       - name: Generate Android project
         run: npx expo prebuild --platform android --non-interactive
