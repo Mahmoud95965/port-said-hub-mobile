@@ -38,7 +38,15 @@ const GENDERS: { value: Gender; label: string }[] = [
 ];
 
 export default function AccountScreen() {
-  const { user, loading, signIn, signUp, signInWithGoogle, signOut } = useAuth();
+  const {
+    user,
+    loading,
+    signIn,
+    signUp,
+    signInWithGoogle,
+    pendingGoogleRegistration,
+    signOut,
+  } = useAuth();
   const [mode, setMode] = useState<Mode>('login');
   const [identifier, setIdentifier] = useState('');
   const [name, setName] = useState('');
@@ -53,6 +61,12 @@ export default function AccountScreen() {
   const [googleBusy, setGoogleBusy] = useState(false);
   const [googleNote, setGoogleNote] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Last Google identity copied into the register form (see the
+  // adjustment below) — guards the one-time pre-fill.
+  const [consumedGoogleRegistration, setConsumedGoogleRegistration] = useState<{
+    email: string;
+    name: string;
+  } | null>(null);
 
   const handleGoogle = async () => {
     setError(null);
@@ -62,18 +76,11 @@ export default function AccountScreen() {
     setGoogleBusy(false);
     if (result.ok) return; // signed in — the user view renders now
     if (result.cancelled) return; // user closed the browser — stay put
-    if (result.needsRegistration && result.google) {
-      // Google email has no website account yet: pre-fill the register
-      // form with the verified Google identity (same as the website's
-      // Google signup form) and let the user complete the rest once.
-      if (result.google.name) setName(result.google.name);
-      if (result.google.email) setEmail(result.google.email);
-      setMode('register');
-      setGoogleNote(
-        'حساب Google ده لسه معملش حساب على بورسعيد هب — كمّل البيانات دي مرة واحدة (رقم الهاتف وكلمة المرور) عشان ننشئ حسابك.',
-      );
-      return;
-    }
+    // Google email has no website account yet: the completion stored the
+    // verified identity in pendingGoogleRegistration and the adjustment
+    // below pre-fills the register form with it (same as the website's
+    // Google signup form) — nothing more to do here.
+    if (result.needsRegistration) return;
     setError(result.message ?? 'تعذر تسجيل الدخول بـ Google.');
   };
 
@@ -126,15 +133,27 @@ export default function AccountScreen() {
         <Pressable style={styles.signOutButton} onPress={() => void signOut()}>
           <Text style={styles.signOutText}>تسجيل الخروج</Text>
         </Pressable>
-        <View style={styles.googleNote}>
-          <FontAwesome5 name="info-circle" size={16} color={colors.muted} solid />
-          <Text style={styles.googleNoteText}>
-            تسجيل الدخول بـ Google جاهز في التطبيق، بس لسه محتاج خطوة واحدة من لوحة تحكم
-            Supabase (إضافة رابط العودة portsaidhub://auth/callback لقايمة الروابط
-            المسموحة) — لحد ما تتعمل، دخول الإيميل شغال بنفس حساب الموقع.
-          </Text>
-        </View>
       </ScrollView>
+    );
+  }
+
+  // One-time pre-fill from a Google sign-in that completed through the
+  // /auth/callback route (deep link) or the in-app browser flow: the
+  // shared completion stored the verified identity in
+  // pendingGoogleRegistration. Copying it into the form during render
+  // (guarded by the consumed reference) is the React pattern for this —
+  // an effect would cascade renders. Each new completion stores a fresh
+  // object, so a later Google sign-in pre-fills again.
+  if (
+    pendingGoogleRegistration &&
+    pendingGoogleRegistration !== consumedGoogleRegistration
+  ) {
+    setConsumedGoogleRegistration(pendingGoogleRegistration);
+    if (pendingGoogleRegistration.name) setName(pendingGoogleRegistration.name);
+    if (pendingGoogleRegistration.email) setEmail(pendingGoogleRegistration.email);
+    setMode('register');
+    setGoogleNote(
+      'حساب Google ده لسه معملش حساب على بورسعيد هب — كمّل البيانات دي مرة واحدة (رقم الهاتف وكلمة المرور) عشان ننشئ حسابك.',
     );
   }
 
@@ -465,15 +484,4 @@ const styles = StyleSheet.create({
     marginTop: 10,
   },
   signOutText: { color: colors.white, fontSize: 15, fontWeight: '800' },
-  googleNote: {
-    flexDirection: 'row',
-    gap: 10,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.line,
-    borderRadius: 14,
-    padding: 14,
-    marginTop: 10,
-  },
-  googleNoteText: { flex: 1, fontSize: 13, color: colors.muted, lineHeight: 20, textAlign: 'right' },
 });
