@@ -14,7 +14,7 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { FontAwesome5 } from '@expo/vector-icons';
-import { colors } from '@/lib/theme';
+import { colors, shadows } from '@/lib/theme';
 import { formatCooldownArabic } from '@/lib/site';
 import { fetchOffers, type Offer } from '@/lib/offers';
 import { useAuth } from '@/lib/auth';
@@ -71,7 +71,10 @@ export default function OffersScreen() {
         <View style={styles.discountBadge}>
           <Text style={styles.discountText}>خصم {item.discount_percent}%</Text>
         </View>
-        <Text style={styles.merchant}>{item.merchant_name}</Text>
+        <View style={styles.merchantBox}>
+          <FontAwesome5 name="store" size={13} color={colors.navy} solid />
+          <Text style={styles.merchant}>{item.merchant_name}</Text>
+        </View>
       </View>
       <Text style={styles.title}>{item.title_ar}</Text>
       {item.description_ar ? (
@@ -142,9 +145,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 10,
     backgroundColor: colors.navy,
-    borderRadius: 14,
-    paddingVertical: 14,
+    borderRadius: 16,
+    paddingVertical: 15,
     marginBottom: 12,
+    ...shadows.raised,
   },
   scanButtonText: { color: colors.white, fontSize: 16, fontWeight: '800' },
   signInHint: {
@@ -161,12 +165,14 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.line,
-    borderRadius: 16,
+    borderRadius: 18,
     padding: 16,
+    ...shadows.card,
   },
   cardTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   discountBadge: { backgroundColor: colors.gold, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 5 },
   discountText: { color: colors.navyDeep, fontSize: 13, fontWeight: '900' },
+  merchantBox: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   merchant: { fontSize: 14, fontWeight: '800', color: colors.navy },
   title: { fontSize: 17, fontWeight: '900', color: colors.ink, marginTop: 10, textAlign: 'right' },
   description: { fontSize: 14, color: colors.muted, lineHeight: 22, marginTop: 6, textAlign: 'right' },

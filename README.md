@@ -47,10 +47,46 @@ key in this repo.
 - **Later:** standalone GitHub repo + EAS build + store publishing
   (Google Play / App Store) — only when Mahmoud approves.
 
+## Logo
+
+The header logo is the adopted Port Said Hub logo (21 Nov 2026), cropped
+to its emblem only (lighthouse + sun + Suez Canal Authority building +
+ship + phone with map pin) — the artwork is not recolored or altered.
+`src/components/AppHeader.tsx` shows the mark next to the screen title
+on every tab and stack screen; the Home hero shows it larger.
+
+- `assets/images/logo-mark.png` — the cropped emblem (512×512 PNG).
+- `src/lib/logoImage.ts` — the identical artwork as a bundled data URI,
+  which is what the app actually displays. It exists because the GitHub
+  connector used to push this repo cannot push binary files, so the PNG
+  alone would not reach a fresh clone; the data URI keeps the logo in
+  the repo as tracked text.
+
+## Google sign-in
+
+Implemented in `src/lib/auth.tsx` (`signInWithGoogle`, button on the
+Account tab). It ends in the **website's own session** (sealed
+`ps_session` cookie), not a Supabase Auth identity: the app opens the
+Supabase Google OAuth URL in the system browser with redirect
+`portsaidhub://auth/callback`, exchanges the PKCE code in-app, then
+POSTs the Supabase access token to the website's `POST /api/auth/google`
+— the same bridge the website's `/auth/callback` page uses. An existing
+website account signs straight in (claims work the same as email
+sign-in); a first-time Google user gets name/email pre-filled into the
+app's register form to complete once.
+
+**Dashboard step only Mahmoud can do** (without it the Google button
+explains the missing step instead of failing silently): in Supabase
+Dashboard → Authentication → URL Configuration → Redirect URLs, add
+`portsaidhub://auth/callback`, and confirm the Google provider is
+enabled under Authentication → Providers → Google (the website uses the
+same provider, same project).
+
 ## Verify
 
 ```bash
 npx tsc --noEmit          # typecheck
+npx expo lint             # lint
 node scripts/test-supabase.mjs   # live places fetch count
 npx expo start            # dev server (Expo Go)
 ```

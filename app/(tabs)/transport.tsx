@@ -20,7 +20,7 @@ import {
 import { FontAwesome5 } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import * as Location from 'expo-location';
-import { colors } from '@/lib/theme';
+import { colors, shadows } from '@/lib/theme';
 import {
   ALL_STOPS,
   CURATED_TRIPS,
@@ -215,8 +215,12 @@ export default function TransportScreen() {
       </Text>
 
       {/* مخطط الرحلات */}
-      <View style={styles.card}>
-        <Text style={styles.cardTitle}>خطط رحلتك</Text>
+      <View style={[styles.card, styles.plannerCard]}>
+        <View style={styles.plannerHeader}>
+          <FontAwesome5 name="route" size={15} color={colors.gold} solid />
+          <Text style={styles.plannerHeaderTitle}>خطط رحلتك</Text>
+        </View>
+        <View style={styles.plannerBody}>
         <Pressable style={styles.field} onPress={() => setPickerFor('from')}>
           <Text style={styles.fieldLabel}>من</Text>
           <Text style={styles.fieldValue}>{fromName}</Text>
@@ -287,6 +291,7 @@ export default function TransportScreen() {
               </Pressable>
             </>
           )}
+        </View>
         </View>
       </View>
 
@@ -411,12 +416,24 @@ const styles = StyleSheet.create({
   offlineBadge: { color: '#B7791F', fontSize: 12, fontWeight: '700', marginTop: 8, textAlign: 'right' },
   card: {
     backgroundColor: colors.surface,
-    borderRadius: 16,
+    borderRadius: 18,
     borderWidth: 1,
     borderColor: colors.line,
     padding: 14,
     marginTop: 12,
+    ...shadows.card,
   },
+  plannerCard: { padding: 0, overflow: 'hidden' },
+  plannerHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: colors.navyDeep,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+  },
+  plannerHeaderTitle: { fontSize: 16, fontWeight: '900', color: colors.white, textAlign: 'right' },
+  plannerBody: { padding: 14 },
   cardTitle: { fontSize: 16, fontWeight: '800', color: colors.ink, marginBottom: 10, textAlign: 'right' },
   field: {
     flexDirection: 'row',
@@ -492,15 +509,25 @@ const styles = StyleSheet.create({
     marginTop: 12,
   },
   showOnMapText: { color: colors.white, fontSize: 13, fontWeight: '800' },
-  sectionTitle: { fontSize: 17, fontWeight: '800', color: colors.ink, marginTop: 20, textAlign: 'right' },
+  sectionTitle: {
+    fontSize: 17,
+    fontWeight: '900',
+    color: colors.ink,
+    marginTop: 22,
+    textAlign: 'right',
+    borderStartWidth: 4,
+    borderStartColor: colors.gold,
+    paddingStart: 10,
+  },
   sectionHint: { fontSize: 12, color: colors.muted, marginTop: 4, textAlign: 'right' },
   tripCard: {
     backgroundColor: colors.surface,
-    borderRadius: 16,
+    borderRadius: 18,
     borderWidth: 1,
     borderColor: colors.line,
     padding: 14,
     marginTop: 10,
+    ...shadows.card,
   },
   tripHeader: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 },
   tripTitle: { flex: 1, fontSize: 14, fontWeight: '800', color: colors.ink, lineHeight: 20, textAlign: 'right' },

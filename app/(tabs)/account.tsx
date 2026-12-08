@@ -38,7 +38,7 @@ const GENDERS: { value: Gender; label: string }[] = [
 ];
 
 export default function AccountScreen() {
-  const { user, loading, signIn, signUp, signOut } = useAuth();
+  const { user, loading, signIn, signUp, signInWithGoogle, signOut } = useAuth();
   const [mode, setMode] = useState<Mode>('login');
   const [identifier, setIdentifier] = useState('');
   const [name, setName] = useState('');
@@ -50,7 +50,32 @@ export default function AccountScreen() {
   const [governorate, setGovernorate] = useState('');
   const [institution, setInstitution] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [googleBusy, setGoogleBusy] = useState(false);
+  const [googleNote, setGoogleNote] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  const handleGoogle = async () => {
+    setError(null);
+    setGoogleNote(null);
+    setGoogleBusy(true);
+    const result = await signInWithGoogle();
+    setGoogleBusy(false);
+    if (result.ok) return; // signed in — the user view renders now
+    if (result.cancelled) return; // user closed the browser — stay put
+    if (result.needsRegistration && result.google) {
+      // Google email has no website account yet: pre-fill the register
+      // form with the verified Google identity (same as the website's
+      // Google signup form) and let the user complete the rest once.
+      if (result.google.name) setName(result.google.name);
+      if (result.google.email) setEmail(result.google.email);
+      setMode('register');
+      setGoogleNote(
+        'حساب Google ده لسه معملش حساب على بورسعيد هب — كمّل البيانات دي مرة واحدة (رقم الهاتف وكلمة المرور) عشان ننشئ حسابك.',
+      );
+      return;
+    }
+    setError(result.message ?? 'تعذر تسجيل الدخول بـ Google.');
+  };
 
   if (loading) {
     return (
@@ -104,9 +129,9 @@ export default function AccountScreen() {
         <View style={styles.googleNote}>
           <FontAwesome5 name="info-circle" size={16} color={colors.muted} solid />
           <Text style={styles.googleNoteText}>
-            تسجيل الدخول بـ Google لسه مش متاح في التطبيق — محتاج خطوة من لوحة تحكم Supabase
-            (إضافة رابط العودة portsaidhub://auth/callback لقايمة الروابط المسموحة). دخول
-            الإيميل شغال بنفس حساب الموقع.
+            تسجيل الدخول بـ Google جاهز في التطبيق، بس لسه محتاج خطوة واحدة من لوحة تحكم
+            Supabase (إضافة رابط العودة portsaidhub://auth/callback لقايمة الروابط
+            المسموحة) — لحد ما تتعمل، دخول الإيميل شغال بنفس حساب الموقع.
           </Text>
         </View>
       </ScrollView>
@@ -164,6 +189,27 @@ export default function AccountScreen() {
       <Text style={styles.subtitle}>
         سجّل دخولك عشان تطالب بالعروض وتقيّم الأماكن — بنفس حسابك على موقع بورسعيد هب.
       </Text>
+
+      <Pressable
+        style={[styles.googleButton, googleBusy && styles.buttonDisabled]}
+        onPress={() => void handleGoogle()}
+        disabled={googleBusy}>
+        {googleBusy ? (
+          <ActivityIndicator color={colors.ink} />
+        ) : (
+          <>
+            <FontAwesome5 name="google" size={18} color="#DB4437" />
+            <Text style={styles.googleButtonText}>تسجيل الدخول بـ Google</Text>
+          </>
+        )}
+      </Pressable>
+      {googleNote ? <Text style={styles.googleNoteInline}>{googleNote}</Text> : null}
+
+      <View style={styles.dividerRow}>
+        <View style={styles.dividerLine} />
+        <Text style={styles.dividerText}>أو بالإيميل</Text>
+        <View style={styles.dividerLine} />
+      </View>
 
       <View style={styles.modeSwitch}>
         <Pressable
@@ -312,6 +358,29 @@ const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.paper },
   title: { fontSize: 22, fontWeight: '900', color: colors.ink, textAlign: 'right' },
   subtitle: { fontSize: 14, color: colors.muted, lineHeight: 22, textAlign: 'right' },
+  googleButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.line,
+    borderRadius: 14,
+    paddingVertical: 13,
+    marginTop: 12,
+  },
+  googleButtonText: { fontSize: 15, fontWeight: '800', color: colors.ink },
+  googleNoteInline: {
+    fontSize: 13,
+    color: colors.tealDark,
+    lineHeight: 20,
+    textAlign: 'center',
+    marginTop: 10,
+  },
+  dividerRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 14 },
+  dividerLine: { flex: 1, height: 1, backgroundColor: colors.line },
+  dividerText: { fontSize: 12, fontWeight: '800', color: colors.muted },
   modeSwitch: {
     flexDirection: 'row',
     backgroundColor: colors.surface,

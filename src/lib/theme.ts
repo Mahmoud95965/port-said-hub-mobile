@@ -34,6 +34,24 @@ export type CategoryCode =
   | 'housing'
   | 'bus';
 
+/** Shared card elevation — one soft navy shadow on iOS, elevation on Android. */
+export const shadows = {
+  card: {
+    shadowColor: '#071E4A',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.08,
+    shadowRadius: 8,
+    elevation: 2,
+  },
+  raised: {
+    shadowColor: '#071E4A',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.12,
+    shadowRadius: 12,
+    elevation: 4,
+  },
+} as const;
+
 export interface Category {
   code: CategoryCode;
   title: string;
