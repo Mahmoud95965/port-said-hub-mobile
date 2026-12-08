@@ -13,6 +13,8 @@
 # Note: the cloud build signs with a fresh debug key, different from the
 # key that signed v1.0.0 on the VM. If v1.0.0 is already installed on the
 # phone, uninstall it first, then install v1.1.0.
+# Note: no separate Android SDK setup step — the ubuntu-latest runner
+# already ships the Android SDK (ANDROID_HOME is preconfigured).
 
 name: Build Android APK
 
@@ -41,9 +43,6 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
-
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
 
       - name: Install dependencies
         run: npm ci
