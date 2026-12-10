@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
   Pressable,
+  RefreshControl,
   StyleSheet,
   Text,
   TextInput,
@@ -22,6 +23,7 @@ export default function ExploreScreen() {
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const [selectedCat, setSelectedCat] = useState<string | null>(cat ?? null);
+  const [refreshing, setRefreshing] = useState(false);
 
   // Reset the filter when the route param changes (navigating from Home).
   // Adjusting state during render is the documented React pattern for this.
@@ -41,11 +43,34 @@ export default function ExploreScreen() {
       .finally(() => setLoading(false));
   }, []);
 
+  // All setState calls happen in promise continuations (after the first
+  // await) — never synchronously, so an effect may call this.
+  const load = useCallback(async () => {
+    try {
+      const data = await fetchPlaces(200);
+      setPlaces(data);
+      setError(null);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'تعذر تحميل الأماكن');
+    }
+  }, []);
+
+  const handleRefresh = useCallback(() => {
+    setRefreshing(true);
+    void load().finally(() => setRefreshing(false));
+  }, [load]);
+
   const filtered = useMemo(() => {
-    const q = query.trim();
+    const q = query.trim().toLowerCase();
     return places.filter((p) => {
       if (selectedCat && p.cat !== selectedCat) return false;
-      if (q && !p.name.includes(q) && !p.area.includes(q)) return false;
+      if (
+        q &&
+        !p.name.toLowerCase().includes(q) &&
+        !p.area.toLowerCase().includes(q) &&
+        !p.description.toLowerCase().includes(q)
+      )
+        return false;
       return true;
     });
   }, [places, query, selectedCat]);
@@ -70,7 +95,7 @@ export default function ExploreScreen() {
       </View>
       <FlatList
         horizontal
-        data={[{ code: '', title: 'الكل', icon: 'th-large', color: colors.navy }, ...CATEGORIES.filter((c) => c.code !== 'explore' && c.code !== 'offers' && c.code !== 'bus')]}
+        data={[{ code: '', title: 'الكل', icon: 'th-large', color: colors.navy }, ...CATEGORIES.filter((c) => c.code !== 'explore' && c.code !== 'offers' && c.code !== 'bus' && c.code !== 'housing')]}
         keyExtractor={(item) => item.code || 'all'}
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.chips}
@@ -107,6 +132,7 @@ export default function ExploreScreen() {
           data={filtered}
           keyExtractor={(item) => item.id}
           contentContainerStyle={styles.list}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} />}
           renderItem={({ item }) => (
             <PlaceCard place={item} onPress={(p) => router.push(`/place/${p.id}`)} />
           )}

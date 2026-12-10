@@ -7,9 +7,14 @@ interface Props {
 }
 
 export function CategoryGrid({ onSelect }: Props) {
+  // Tiles with no places behind them stay hidden: 'explore' and 'housing'
+  // have 0 places, and 'offers' / 'bus' are tabs, not place categories.
+  // Category data itself is untouched; hidden tiles come back when the
+  // data does (e.g. housing once real housing data exists).
+  const hidden: CategoryCode[] = ['explore', 'housing', 'offers', 'bus'];
   return (
     <View style={styles.grid}>
-      {CATEGORIES.map((cat) => (
+      {CATEGORIES.filter((cat) => !hidden.includes(cat.code)).map((cat) => (
         <Pressable
           key={cat.code}
           onPress={() => onSelect(cat.code)}

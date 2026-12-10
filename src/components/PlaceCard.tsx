@@ -10,26 +10,38 @@ interface Props {
 
 export function PlaceCard({ place, onPress }: Props) {
   const cat = categoryByCode(place.cat);
+  const catColor = cat?.color ?? colors.navy;
   return (
     <Pressable
       onPress={() => onPress(place)}
       style={({ pressed }) => [styles.card, pressed && styles.pressed]}>
-      <View style={[styles.iconBox, { backgroundColor: (cat?.color ?? colors.navy) + '1A' }]}>
-        <FontAwesome5 name={cat?.icon ?? 'map-marker-alt'} size={22} color={cat?.color ?? colors.navy} solid />
+      <View style={[styles.thumb, { backgroundColor: catColor }]}>
+        <FontAwesome5 name={cat?.icon ?? 'map-marker-alt'} size={26} color={colors.white} solid />
       </View>
       <View style={styles.body}>
         <Text style={styles.name} numberOfLines={1}>
           {place.name}
         </Text>
-        <Text style={styles.meta} numberOfLines={1}>
-          {cat?.title ?? place.cat} · {place.area}
+        <Text style={styles.snippet} numberOfLines={1}>
+          {place.description || cat?.title || place.cat}
         </Text>
-        {place.rating != null ? (
-          <Text style={styles.rating}>
-            <Text style={styles.star}>★</Text> {place.rating.toFixed(1)}
-            {place.reviewsCount != null ? ` (${place.reviewsCount})` : ''}
-          </Text>
-        ) : null}
+        <View style={styles.bottomRow}>
+          <View style={[styles.areaChip, { backgroundColor: catColor + '1A' }]}>
+            <Text style={[styles.areaChipText, { color: catColor }]} numberOfLines={1}>
+              {place.area}
+            </Text>
+          </View>
+          {place.rating != null ? (
+            <Text style={styles.rating} numberOfLines={1}>
+              <Text style={styles.star}>★</Text> {place.rating.toFixed(1)}
+              {place.reviewsCount != null ? ` (${place.reviewsCount})` : ''}
+            </Text>
+          ) : (
+            <Text style={styles.noRating} numberOfLines={1}>
+              لا يوجد تقييم بعد
+            </Text>
+          )}
+        </View>
       </View>
       {place.discount > 0 ? (
         <View style={styles.discount}>
@@ -44,33 +56,46 @@ const styles = StyleSheet.create({
   card: {
     flexDirection: 'row',
     alignItems: 'center',
+    height: 108,
     backgroundColor: colors.surface,
     borderRadius: 18,
     borderWidth: 1,
     borderColor: colors.line,
-    padding: 14,
+    paddingHorizontal: 12,
+    paddingVertical: 12,
     marginBottom: 12,
     ...shadows.card,
   },
   pressed: { opacity: 0.7 },
-  iconBox: {
-    width: 56,
-    height: 56,
+  thumb: {
+    width: 64,
+    height: 64,
     borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
     marginEnd: 12,
   },
-  body: { flex: 1 },
-  name: { fontSize: 16, fontWeight: '800', color: colors.ink, textAlign: 'left' },
-  meta: { fontSize: 13, color: colors.muted, marginTop: 3, textAlign: 'left' },
-  rating: { fontSize: 13, fontWeight: '700', color: colors.ink, marginTop: 4, textAlign: 'left' },
+  body: { flex: 1, justifyContent: 'center' },
+  name: { fontSize: 16, fontWeight: '800', color: colors.ink, textAlign: 'right' },
+  snippet: { fontSize: 13, color: colors.muted, marginTop: 2, textAlign: 'right' },
+  bottomRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6 },
+  areaChip: {
+    borderRadius: 999,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    flexShrink: 1,
+  },
+  areaChipText: { fontSize: 11, fontWeight: '800' },
+  rating: { fontSize: 13, fontWeight: '700', color: colors.ink, textAlign: 'right', flexShrink: 0 },
+  noRating: { fontSize: 12, color: colors.muted, textAlign: 'right', flexShrink: 0 },
   star: { color: colors.star },
   discount: {
     backgroundColor: colors.gold,
     borderRadius: 999,
     paddingHorizontal: 10,
     paddingVertical: 5,
+    marginStart: 8,
+    flexShrink: 0,
   },
   discountText: { fontSize: 12, fontWeight: '900', color: colors.navyDeep },
 });
