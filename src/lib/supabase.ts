@@ -39,6 +39,12 @@ export const supabase = isSupabaseConfigured()
         persistSession: true,
         autoRefreshToken: true,
         detectSessionInUrl: false,
+        // PKCE is required: @supabase/auth-js defaults to the implicit flow,
+        // which returns tokens in the URL fragment (#access_token=...) that
+        // the app never reads — signInWithGoogle and the callback route only
+        // read the ?code= query param, so `code` was always null and Google
+        // sign-in always failed. PKCE makes Supabase return ?code= instead.
+        flowType: 'pkce',
       },
     })
   : null;

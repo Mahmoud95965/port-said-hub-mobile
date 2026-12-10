@@ -33,9 +33,13 @@ export default function GoogleCallbackScreen() {
 
   useEffect(() => {
     if (startedRef.current) return;
-    startedRef.current = true;
     const code = Array.isArray(codeParam) ? codeParam[0] : codeParam;
     const error = Array.isArray(errorParam) ? errorParam[0] : errorParam;
+    // Don't arm the guard until a `code` or `error` is actually present:
+    // arming it on a mount with empty params would lock the effect out and
+    // swallow a code that arrives a render later.
+    if (!code && !error) return;
+    startedRef.current = true;
     (async () => {
       if (Platform.OS === 'web') {
         setErrorMessage(
