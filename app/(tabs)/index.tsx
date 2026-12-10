@@ -89,7 +89,7 @@ export default function HomeScreen() {
           </View>
           <Text style={styles.sectionTitle}>التصنيفات</Text>
           <CategoryGrid onSelect={openCategory} />
-          <Text style={styles.sectionTitle}>أماكن مميزة</Text>
+          <Text style={styles.sectionTitle}>أحدث الأماكن</Text>
           {loading ? <ActivityIndicator size="large" color={colors.gold} style={styles.loader} /> : null}
           {error ? <Text style={styles.error}>{error}</Text> : null}
         </>
@@ -118,10 +118,10 @@ const styles = StyleSheet.create({
   },
   heroLogo: { width: 64, height: 64, borderRadius: 16 },
   heroText: { flex: 1 },
-  heroTitle: { fontSize: 28, fontWeight: '900', color: colors.white, textAlign: 'left' },
-  heroSubtitle: { fontSize: 14, color: colors.goldLight, marginTop: 4, textAlign: 'left', lineHeight: 20 },
+  heroTitle: { fontSize: 28, fontWeight: '900', color: colors.white, textAlign: 'right' },
+  heroSubtitle: { fontSize: 14, color: colors.goldLight, marginTop: 4, textAlign: 'right', lineHeight: 20 },
   loader: { marginVertical: 20 },
-  sectionTitle: { fontSize: 19, fontWeight: '800', color: colors.ink, marginBottom: 12, textAlign: 'left' },
+  sectionTitle: { fontSize: 19, fontWeight: '800', color: colors.ink, marginBottom: 12, textAlign: 'right' },
   error: { color: colors.danger, textAlign: 'center', marginVertical: 12 },
   empty: { color: colors.muted, textAlign: 'center', marginVertical: 20 },
 });
