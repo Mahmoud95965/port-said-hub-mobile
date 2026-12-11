@@ -18,7 +18,8 @@ import { PlaceCard } from '@/components/PlaceCard';
 import { RailCard } from '@/components/RailCard';
 import { SectionHeader } from '@/components/SectionHeader';
 import { SkeletonCard, SkeletonRail } from '@/components/Skeleton';
-import { fetchOffers } from '@/lib/offers';
+import { fetchOffers, type Offer } from '@/lib/offers';
+import { PRIMARY_PROMPTS } from '@/lib/assistant';
 import {
   categoryCounts,
   fetchPlaces,
@@ -38,6 +39,7 @@ export default function HomeScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [offerPlaceIds, setOfferPlaceIds] = useState<ReadonlySet<string>>(new Set());
+  const [offers, setOffers] = useState<Offer[]>([]);
   const [nearbyState, setNearbyState] = useState<NearbyState>('idle');
   const [nearby, setNearby] = useState<NearbyPlace[]>([]);
 
@@ -83,18 +85,29 @@ export default function HomeScreen() {
   useEffect(() => {
     let cancelled = false;
     fetchOffers()
-      .then((offers) => {
+      .then((fetched) => {
         if (!cancelled) {
-          setOfferPlaceIds(new Set(offers.map((o) => o.place_id).filter((id): id is string => id !== null)));
+          setOffers(fetched);
+          setOfferPlaceIds(new Set(fetched.map((o) => o.place_id).filter((id): id is string => id !== null)));
         }
       })
       .catch(() => {
-        if (!cancelled) setOfferPlaceIds(new Set());
+        if (!cancelled) {
+          setOffers([]);
+          setOfferPlaceIds(new Set());
+        }
       });
     return () => {
       cancelled = true;
     };
   }, []);
+
+  const featured = offers.length > 0 ? offers[0] : null;
+  const featuredMax = featured
+    ? featured.tiers.length > 0
+      ? Math.max(...featured.tiers.map((t) => t.discount))
+      : featured.discount_percent
+    : 0;
 
   const counts = useMemo(() => categoryCounts(places), [places]);
   const topRated = useMemo(() => topRatedPlaces(places), [places]);
@@ -186,8 +199,11 @@ export default function HomeScreen() {
             }}
           />
         }>
+        {/* Round-4 bold hero: full-bleed navy gradient (edge to edge under
+            the navy tab header), oversized 32/900 title with a gold rule,
+            big white search pill, three LARGE gold buttons. */}
         <LinearGradient
-          colors={[colors.navyDeep, colors.navy]}
+          colors={[colors.navyDeep, colors.navy, colors.navyBright]}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
           style={styles.hero}>
@@ -195,26 +211,27 @@ export default function HomeScreen() {
             <Image source={{ uri: LOGO_MARK_URI }} style={styles.heroLogo} />
             <View style={styles.heroText}>
               <Text style={styles.heroTitle}>بورسعيد هب</Text>
+              <View style={styles.heroRule} />
               <Text style={styles.heroSubtitle}>دليلك لبورسعيد — أماكن، مطاعم، عروض ومواصلات</Text>
             </View>
           </View>
           <Pressable style={styles.searchBox} onPress={() => router.push('/explore')}>
-            <FontAwesome5 name="search" size={15} color={colors.muted} />
+            <FontAwesome5 name="search" size={16} color={colors.muted} />
             <Text style={styles.searchPlaceholder}>ابحث عن مكان أو حي…</Text>
           </Pressable>
           <View style={styles.quickRow}>
             <Pressable style={styles.quickButton} onPress={() => router.push('/offers')}>
-              <FontAwesome5 name="percent" size={13} color={colors.navyDeep} solid />
+              <FontAwesome5 name="percent" size={16} color={colors.navyDeep} solid />
               <Text style={styles.quickText}>العروض</Text>
             </Pressable>
             <Pressable style={styles.quickButton} onPress={() => router.push('/transport')}>
-              <FontAwesome5 name="bus" size={13} color={colors.navyDeep} solid />
+              <FontAwesome5 name="bus" size={16} color={colors.navyDeep} solid />
               <Text style={styles.quickText}>المواصلات</Text>
             </Pressable>
             <Pressable
               style={styles.quickButton}
               onPress={() => router.push({ pathname: '/explore', params: { sort: 'top' } })}>
-              <FontAwesome5 name="star" size={13} color={colors.navyDeep} solid />
+              <FontAwesome5 name="star" size={16} color={colors.navyDeep} solid />
               <Text style={styles.quickText}>الأعلى تقييماً</Text>
             </Pressable>
           </View>
@@ -236,6 +253,46 @@ export default function HomeScreen() {
           </View>
         ) : (
           <>
+            {/* Round-4 featured band: the real live offer (offers[0], +90
+                today) as a full-width gold/dark card directly under the
+                hero. Tapping it opens the offer detail. */}
+            {featured ? (
+              <Pressable
+                style={({ pressed }) => [styles.featuredBand, pressed && styles.pressed]}
+                onPress={() => router.push(`/offer/${featured.id}`)}>
+                <LinearGradient
+                  colors={[colors.navyDeep, colors.navyBright]}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                  style={styles.featuredGradient}>
+                  <View style={styles.featuredBadge}>
+                    <Text style={styles.featuredBadgeText}>عرض مميز</Text>
+                  </View>
+                  <Text style={styles.featuredMerchant}>{featured.merchant_name}</Text>
+                  <Text style={styles.featuredTitle} numberOfLines={2}>
+                    {featured.title_ar}
+                  </Text>
+                  <Text style={styles.featuredBig}>حتى {featuredMax}%</Text>
+                  <Text style={styles.featuredCta}>اطالب بالعرض ←</Text>
+                </LinearGradient>
+              </Pressable>
+            ) : null}
+
+            {/* Round-4 AI hint: opens the assistant with a REAL quick
+                prompt (the first primary prompt from the assistant lib)
+                already asked — nothing invented. */}
+            <Pressable
+              style={({ pressed }) => [styles.askChip, pressed && styles.pressed]}
+              onPress={() =>
+                router.push({ pathname: '/assistant', params: { ask: PRIMARY_PROMPTS[0].text } })
+              }>
+              <FontAwesome5 name="robot" size={15} color={colors.tealDark} solid />
+              <Text style={styles.askChipText} numberOfLines={1}>
+                جرّب تسأل: {PRIMARY_PROMPTS[0].label}
+              </Text>
+              <FontAwesome5 name="chevron-left" size={11} color={colors.muted} solid />
+            </Pressable>
+
             <SectionHeader title="التصنيفات" />
             <CategoryGrid onSelect={openCategory} counts={counts} />
 
@@ -251,6 +308,8 @@ export default function HomeScreen() {
                   data={topRated}
                   keyExtractor={(item) => item.id}
                   showsHorizontalScrollIndicator={false}
+                  snapToInterval={192}
+                  decelerationRate="fast"
                   contentContainerStyle={styles.rail}
                   renderItem={({ item }) => <RailCard place={item} onPress={openPlace} />}
                 />
@@ -280,6 +339,8 @@ export default function HomeScreen() {
                   data={nearby}
                   keyExtractor={(item) => item.place.id}
                   showsHorizontalScrollIndicator={false}
+                  snapToInterval={192}
+                  decelerationRate="fast"
                   contentContainerStyle={styles.rail}
                   renderItem={({ item }) => (
                     <RailCard place={item.place} distanceKm={item.distanceKm} onPress={openPlace} />
@@ -328,10 +389,10 @@ export default function HomeScreen() {
         )}
       </ScrollView>
 
-      {/* Floating assistant button — the assistant tab was removed (5 tabs now).
-          Round-3: smaller (52) and lifted clear of the tab bar, with the
-          scroll content padded 150 below so the last cards never sit
-          underneath it at rest. */}
+      {/* Floating assistant button — the assistant is a Stack screen now
+          (app/assistant.tsx), so this push opens it. Round-3: smaller (52)
+          and lifted clear of the tab bar, with the scroll content padded
+          150 below so the last cards never sit underneath it at rest. */}
       <Pressable
         style={({ pressed }) => [styles.fab, pressed && styles.fabPressed]}
         onPress={() => router.push('/assistant')}>
@@ -346,39 +407,85 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   content: { padding: 16, paddingBottom: 150 },
   hero: {
-    borderRadius: radius.card,
-    padding: 18,
-    marginBottom: 20,
+    marginHorizontal: -16,
+    marginTop: -16,
+    borderBottomLeftRadius: 24,
+    borderBottomRightRadius: 24,
+    padding: 22,
+    paddingTop: 24,
+    marginBottom: 16,
     ...shadows.raised,
   },
   heroTop: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   heroLogo: { width: 48, height: 48, borderRadius: 12 },
   heroText: { flex: 1 },
-  heroTitle: { fontSize: type.hero, fontWeight: '900', color: colors.white, textAlign: 'right' },
-  heroSubtitle: { fontSize: type.body, color: colors.goldLight, marginTop: 4, textAlign: 'right', lineHeight: 20 },
+  heroTitle: { fontSize: 32, fontWeight: '900', color: colors.white, textAlign: 'right' },
+  heroRule: {
+    width: 48,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: colors.gold,
+    alignSelf: 'flex-end',
+    marginTop: 8,
+  },
+  heroSubtitle: { fontSize: type.body, color: colors.goldLight, marginTop: 8, textAlign: 'right', lineHeight: 20 },
   searchBox: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
     backgroundColor: colors.surface,
-    borderRadius: radius.thumb,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    marginTop: 16,
+    borderRadius: radius.pill,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    marginTop: 18,
+    ...shadows.raised,
   },
   searchPlaceholder: { flex: 1, fontSize: 15, color: colors.muted, textAlign: 'right' },
-  quickRow: { flexDirection: 'row', gap: 8, marginTop: 12 },
+  quickRow: { flexDirection: 'row', gap: 8, marginTop: 14 },
   quickButton: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
+    gap: 8,
     backgroundColor: colors.gold,
     borderRadius: radius.pill,
-    paddingVertical: 10,
+    paddingVertical: 14,
   },
-  quickText: { fontSize: 13, fontWeight: '800', color: colors.navyDeep },
+  quickText: { fontSize: 14, fontWeight: '800', color: colors.navyDeep },
+  featuredBand: {
+    borderRadius: radius.card,
+    overflow: 'hidden',
+    marginBottom: 12,
+    ...shadows.feature,
+  },
+  pressed: { transform: [{ scale: 0.97 }] },
+  featuredGradient: { padding: 18 },
+  featuredBadge: {
+    alignSelf: 'flex-start',
+    backgroundColor: colors.gold,
+    borderRadius: radius.pill,
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+  },
+  featuredBadgeText: { fontSize: 12, fontWeight: '900', color: colors.navyDeep },
+  featuredMerchant: { fontSize: 15, fontWeight: '800', color: colors.goldLight, marginTop: 12, textAlign: 'right' },
+  featuredTitle: { fontSize: 20, fontWeight: '900', color: colors.white, marginTop: 4, textAlign: 'right', lineHeight: 28 },
+  featuredBig: { fontSize: 36, fontWeight: '900', color: colors.white, marginTop: 8, textAlign: 'right' },
+  featuredCta: { fontSize: 13, fontWeight: '800', color: colors.goldLight, marginTop: 8, textAlign: 'right' },
+  askChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: colors.teal + '1A',
+    borderWidth: 1,
+    borderColor: colors.teal + '40',
+    borderRadius: radius.pill,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    marginBottom: 16,
+  },
+  askChipText: { flex: 1, fontSize: 13, fontWeight: '800', color: colors.ink, textAlign: 'right' },
   rail: { paddingBottom: 4, marginBottom: 16 },
   railRow: { flexDirection: 'row', marginBottom: 16 },
   nearbyPrompt: {

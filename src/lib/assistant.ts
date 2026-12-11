@@ -19,6 +19,26 @@
 import { SITE_URL } from './site';
 import { getSessionToken } from './auth';
 
+export interface AssistantPrompt {
+  label: string;
+  text: string;
+}
+
+// Quick prompts — same as the website's AssistantChat. The assistant
+// screen renders both rows, and Home's "جرّب تسأل" chip reuses the
+// first primary prompt (label + full text) so the chip asks a real
+// question instead of inventing one.
+export const PRIMARY_PROMPTS: AssistantPrompt[] = [
+  { label: 'خروجة لشخصين 500 ج.م', text: 'خطط لي خروجة لشخصين لمدة 5 ساعات بميزانية 500 جنيه تشمل كافيه ومطعم سمك' },
+  { label: 'أقرب سمك لموقعي', text: 'إيه أقرب مطعم سمك وسي فود لموقعي الحالي؟' },
+  { label: 'كافيهات ممشى القناة', text: 'رشح لي أحسن كافيهات على ممشى القناة لمشاهدة السفن في بورسعيد' },
+];
+export const SECONDARY_PROMPTS: AssistantPrompt[] = [
+  { label: 'فسحة وجبال الملح', text: 'عايز برنامج زيارة للمعدية وجبال الملح في بورفؤاد مع مكان حلويات' },
+  { label: 'مواصلات كليات الجامعة', text: 'إزاي أروح كليات جامعة بورسعيد بالمينى باص من السكن والمعدية؟' },
+  { label: 'كاساتا وحلويات سيلفر', text: 'إيه أشهر حلويات بورسعيد وفين ألاقي كاساتا سيلفر الأصلية؟' },
+];
+
 export interface SuggestedPlace {
   id: string;
   n: string;

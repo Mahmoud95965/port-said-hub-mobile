@@ -1,5 +1,5 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { colors, type } from '../lib/theme';
+import { colors } from '../lib/theme';
 
 interface Props {
   title: string;
@@ -11,7 +11,8 @@ interface Props {
 
 /**
  * One section header for the whole app: gold start bar (same as the
- * transport screen), 20/800 title, optional count and "عرض الكل" link.
+ * transport screen), 22/900 title (round-4 bold home), optional count
+ * and "عرض الكل" link.
  */
 export function SectionHeader({ title, count, onSeeAll }: Props) {
   return (
@@ -42,8 +43,8 @@ const styles = StyleSheet.create({
   },
   title: {
     flex: 1,
-    fontSize: type.section,
-    fontWeight: '800',
+    fontSize: 22,
+    fontWeight: '900',
     color: colors.ink,
     textAlign: 'right',
   },

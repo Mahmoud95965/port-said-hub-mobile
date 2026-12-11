@@ -1,8 +1,17 @@
 import { Tabs } from 'expo-router';
 import { FontAwesome5 } from '@expo/vector-icons';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet } from 'react-native';
 import { colors } from '@/lib/theme';
 import { AppHeader } from '@/components/AppHeader';
+
+// Round-4: tab icons are BARE — no wrapper View. The old padded
+// iconWrap (~45x35) overflowed React Navigation's fixed 31x28 icon
+// container and the glyphs rendered as clipped fragments on Android.
+// The active pill now comes from the navigator's own
+// tabBarActiveBackgroundColor option. The assistant is NOT a tab here
+// anymore: it lives as a Stack screen (app/assistant.tsx) opened by
+// the floating button on Home — as a hidden tab (href: null)
+// expo-router 58 made its route unreachable.
 
 export default function TabLayout() {
   return (
@@ -10,6 +19,7 @@ export default function TabLayout() {
       screenOptions={{
         tabBarActiveTintColor: colors.navyDeep,
         tabBarInactiveTintColor: colors.muted,
+        tabBarActiveBackgroundColor: colors.goldSoft,
         tabBarStyle: styles.tabBar,
         tabBarLabelStyle: styles.tabLabel,
         headerStyle: { backgroundColor: colors.navyDeep },
@@ -21,10 +31,8 @@ export default function TabLayout() {
         options={{
           title: 'الرئيسية',
           headerTitle: () => <AppHeader title="بورسعيد هب" />,
-          tabBarIcon: ({ color, size, focused }) => (
-            <View style={[styles.iconWrap, focused && styles.iconWrapActive]}>
-              <FontAwesome5 name="home" size={size} color={color} solid />
-            </View>
+          tabBarIcon: ({ color }) => (
+            <FontAwesome5 name="home" size={22} color={color} solid />
           ),
         }}
       />
@@ -33,10 +41,8 @@ export default function TabLayout() {
         options={{
           title: 'استكشف',
           headerTitle: () => <AppHeader title="استكشف بورسعيد" />,
-          tabBarIcon: ({ color, size, focused }) => (
-            <View style={[styles.iconWrap, focused && styles.iconWrapActive]}>
-              <FontAwesome5 name="compass" size={size} color={color} solid />
-            </View>
+          tabBarIcon: ({ color }) => (
+            <FontAwesome5 name="compass" size={22} color={color} solid />
           ),
         }}
       />
@@ -45,26 +51,9 @@ export default function TabLayout() {
         options={{
           title: 'العروض',
           headerTitle: () => <AppHeader title="العروض والخصومات" />,
-          tabBarIcon: ({ color, size, focused }) => (
-            <View style={[styles.iconWrap, focused && styles.iconWrapActive]}>
-              <FontAwesome5 name="percent" size={size} color={color} solid />
-            </View>
+          tabBarIcon: ({ color }) => (
+            <FontAwesome5 name="percent" size={22} color={color} solid />
           ),
-        }}
-      />
-      {/* Assistant is a floating button on Home now, not a tab — href: null
-          keeps the route (and its header) while hiding it from the bar. */}
-      <Tabs.Screen
-        name="assistant"
-        options={{
-          title: 'المساعد',
-          headerTitle: () => <AppHeader title="مساعد بورسعيد الذكي" />,
-          tabBarIcon: ({ color, size, focused }) => (
-            <View style={[styles.iconWrap, focused && styles.iconWrapActive]}>
-              <FontAwesome5 name="robot" size={size} color={color} solid />
-            </View>
-          ),
-          href: null,
         }}
       />
       <Tabs.Screen
@@ -72,10 +61,8 @@ export default function TabLayout() {
         options={{
           title: 'المواصلات',
           headerTitle: () => <AppHeader title="المواصلات" />,
-          tabBarIcon: ({ color, size, focused }) => (
-            <View style={[styles.iconWrap, focused && styles.iconWrapActive]}>
-              <FontAwesome5 name="bus" size={size} color={color} solid />
-            </View>
+          tabBarIcon: ({ color }) => (
+            <FontAwesome5 name="bus" size={22} color={color} solid />
           ),
         }}
       />
@@ -84,10 +71,8 @@ export default function TabLayout() {
         options={{
           title: 'حسابي',
           headerTitle: () => <AppHeader title="حسابي" />,
-          tabBarIcon: ({ color, size, focused }) => (
-            <View style={[styles.iconWrap, focused && styles.iconWrapActive]}>
-              <FontAwesome5 name="user" size={size} color={color} solid />
-            </View>
+          tabBarIcon: ({ color }) => (
+            <FontAwesome5 name="user" size={22} color={color} solid />
           ),
         }}
       />
@@ -104,12 +89,4 @@ const styles = StyleSheet.create({
     paddingBottom: 8,
   },
   tabLabel: { fontSize: 11, fontWeight: '800' },
-  iconWrap: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 12,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-  },
-  iconWrapActive: { backgroundColor: colors.goldSoft },
 });
