@@ -91,8 +91,9 @@ export const type = {
 
 /**
  * Redesign v2 fonts — loaded in app/_layout.tsx with expo-font.
- * Arabic UI text uses Tajawal; display headings use IBM Plex Sans Arabic
- * (700 only — the package has no 800 weight); Latin/digits use Inter.
+ * Arabic UI text and display headings use Tajawal; Latin/digits use Inter.
+ * IBM Plex Sans Arabic was dropped (Dec 2026, APK size fix — it was
+ * redundant with Tajawal; headings now use Tajawal_800ExtraBold).
  * NOTE: this supersedes the old "system font only" decision for the
  * redesigned screens only; untouched screens keep `type` + system font.
  */
@@ -101,7 +102,7 @@ export const fonts = {
   medium: 'Tajawal_500Medium',
   bold: 'Tajawal_700Bold',
   extraBold: 'Tajawal_800ExtraBold',
-  display: 'IBMPlexSansArabic_700Bold',
+  display: 'Tajawal_800ExtraBold',
   latin: 'Inter_400Regular',
   latinBold: 'Inter_700Bold',
 } as const;
