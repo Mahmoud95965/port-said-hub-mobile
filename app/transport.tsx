@@ -1,9 +1,13 @@
-// Transport — route planner + lines + curated trips + transit hubs.
-// Mirrors the website's TransportView: same BFS planner (planRouteFromNet),
-// same one-line instruction format (buildRouteText / buildTripText), same
-// curated trips (with the "لسه محتاجة تأكيد" badge for unconfirmed ones),
-// same line details (notes + outbound/return paths). Live data from
+// Transport — Stack screen (moved from app/(tabs)/transport.tsx in
+// redesign v2; there is no transport tab anymore). Route planner +
+// lines + curated trips + transit hubs. Mirrors the website's
+// TransportView: same BFS planner (planRouteFromNet), same one-line
+// instruction format (buildRouteText / buildTripText), same curated
+// trips (with the "لسه محتاجة تأكيد" badge for unconfirmed ones), same
+// line details (notes + outbound/return paths). Live data from
 // GET /api/transit with the in-code constants as offline fallback.
+// Only the styling changed to the new system (background #F8FAFC,
+// white cards, primary-blue accents); all logic is preserved verbatim.
 import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import {
   ActivityIndicator,
@@ -17,10 +21,24 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { FontAwesome5 } from '@expo/vector-icons';
+import {
+  ArrowLeftRight,
+  Bus,
+  Car,
+  ChevronDown,
+  ChevronUp,
+  ExternalLink,
+  LocateFixed,
+  Map as MapIcon,
+  Route,
+  Ship,
+  Train,
+  X,
+} from 'lucide-react-native';
 import { useRouter } from 'expo-router';
 import * as Location from 'expo-location';
-import { colors, lineColor, radius, shadows } from '@/lib/theme';
+import { colors, fonts, lineColor, radii, spacing } from '@/lib/theme';
+import { LoadingState } from '@/components/LoadingState';
 import { SectionHeader } from '@/components/SectionHeader';
 import {
   ALL_STOPS,
@@ -62,7 +80,7 @@ function StopPicker({
           <View style={styles.modalHeader}>
             <Text style={styles.modalTitle}>{title}</Text>
             <Pressable onPress={onClose} hitSlop={8}>
-              <FontAwesome5 name="times" size={18} color={colors.muted} />
+              <X size={18} color={colors.textSecondary} />
             </Pressable>
           </View>
           <TextInput
@@ -83,7 +101,7 @@ function StopPicker({
                   onPick(item);
                   setQuery('');
                 }}>
-                <FontAwesome5 name="bus" size={14} color={colors.navy} solid />
+                <Bus size={14} color={colors.primary} />
                 <View style={styles.stopRowText}>
                   <Text style={styles.stopRowName}>{item}</Text>
                   {stopsByName[item]?.district ? (
@@ -195,104 +213,105 @@ export default function TransportScreen() {
     scrollRef.current?.scrollTo({ y: 0, animated: true });
   };
 
+  if (!dataLoaded) {
+    return (
+      <View style={styles.container}>
+        <LoadingState />
+      </View>
+    );
+  }
+
   return (
     <ScrollView ref={scrollRef} style={styles.container} contentContainerStyle={styles.content}>
       <View style={styles.headerRow}>
-        <View>
-          <Text style={styles.title}>المواصلات</Text>
-          <Text style={styles.subtitle}>خطوط الميكروباص في بورسعيد — خطط رحلتك</Text>
-        </View>
+        <Text style={styles.subtitle}>خطوط الميكروباص في بورسعيد — خطط رحلتك</Text>
         <Pressable style={styles.mapButton} onPress={() => router.push('/map')}>
-          <FontAwesome5 name="map-marked-alt" size={15} color={colors.white} solid />
+          <MapIcon size={15} color={colors.surface} />
           <Text style={styles.mapButtonText}>الخريطة</Text>
         </Pressable>
       </View>
-      <Text style={dataLoaded && transitData ? styles.liveBadge : styles.offlineBadge}>
-        {dataLoaded
-          ? transitData
-            ? '● بيانات حية من الموقع'
-            : '● بيانات محفوظة — تعذر تحميل البيانات الحية'
-          : '… جاري تحميل بيانات المواصلات'}
+      <Text style={transitData ? styles.liveBadge : styles.offlineBadge}>
+        {transitData ? '● بيانات حية من الموقع' : '● بيانات محفوظة — تعذر تحميل البيانات الحية'}
       </Text>
 
       {/* مخطط الرحلات */}
       <View style={[styles.card, styles.plannerCard]}>
         <View style={styles.plannerHeader}>
-          <FontAwesome5 name="route" size={15} color={colors.gold} solid />
+          <Route size={15} color={colors.surface} />
           <Text style={styles.plannerHeaderTitle}>خطط رحلتك</Text>
         </View>
         <View style={styles.plannerBody}>
-        <Pressable style={styles.field} onPress={() => setPickerFor('from')}>
-          <Text style={styles.fieldLabel}>من</Text>
-          <Text style={styles.fieldValue}>{fromName}</Text>
-          <FontAwesome5 name="chevron-down" size={12} color={colors.muted} />
-        </Pressable>
-        <View style={styles.swapRow}>
-          <Pressable
-            style={styles.swapButton}
-            onPress={() => {
-              setFromName(toName);
-              setToName(fromName);
-            }}>
-            <FontAwesome5 name="exchange-alt" size={14} color={colors.navy} />
-            <Text style={styles.swapText}>عكس الاتجاه</Text>
+          <Pressable style={styles.field} onPress={() => setPickerFor('from')}>
+            <Text style={styles.fieldLabel}>من</Text>
+            <Text style={styles.fieldValue}>{fromName}</Text>
+            <ChevronDown size={12} color={colors.textSecondary} />
           </Pressable>
-          <Pressable style={styles.locateButton} onPress={handleUseMyLocation} disabled={locating}>
-            {locating ? (
-              <ActivityIndicator size="small" color={colors.navy} />
-            ) : (
-              <FontAwesome5 name="location-arrow" size={14} color={colors.navy} solid />
-            )}
-            <Text style={styles.swapText}>موقعي الحالي</Text>
+          <View style={styles.swapRow}>
+            <Pressable
+              style={styles.swapButton}
+              onPress={() => {
+                setFromName(toName);
+                setToName(fromName);
+              }}>
+              <ArrowLeftRight size={14} color={colors.primary} />
+              <Text style={styles.swapText}>عكس الاتجاه</Text>
+            </Pressable>
+            <Pressable style={styles.locateButton} onPress={handleUseMyLocation} disabled={locating}>
+              {locating ? (
+                <ActivityIndicator size="small" color={colors.primary} />
+              ) : (
+                <LocateFixed size={14} color={colors.primary} />
+              )}
+              <Text style={styles.swapText}>موقعي الحالي</Text>
+            </Pressable>
+          </View>
+          <Pressable style={styles.field} onPress={() => setPickerFor('to')}>
+            <Text style={styles.fieldLabel}>إلى</Text>
+            <Text style={styles.fieldValue}>{toName}</Text>
+            <ChevronDown size={12} color={colors.textSecondary} />
           </Pressable>
-        </View>
-        <Pressable style={styles.field} onPress={() => setPickerFor('to')}>
-          <Text style={styles.fieldLabel}>إلى</Text>
-          <Text style={styles.fieldValue}>{toName}</Text>
-          <FontAwesome5 name="chevron-down" size={12} color={colors.muted} />
-        </Pressable>
-        {locationNote ? <Text style={styles.locationNote}>{locationNote}</Text> : null}
+          {locationNote ? <Text style={styles.locationNote}>{locationNote}</Text> : null}
 
-        <View style={styles.resultBox}>
-          {fromName === toName ? (
-            <Text style={styles.resultText}>نقطة البداية هي نفس الوجهة — اختار وجهة مختلفة.</Text>
-          ) : !routePlan ? (
-            <Text style={styles.resultText}>مفيش طريق ميكروباص بين النقطتين دول.</Text>
-          ) : (
-            <>
-              <Text style={styles.resultText}>{routeInstruction}</Text>
-              <Text style={styles.transfers}>
-                {transfers === 0 ? 'مباشر — خط واحد' : `تبديل خط سرفيس ${transfers} ${transfers === 1 ? 'مرة' : 'مرات'}`}
-              </Text>
-              {routePlan.map((leg, i) => (
-                <View key={`${leg.l}-${leg.f}-${leg.t}-${i}`} style={styles.legRow}>
-                  <Text style={[styles.legNum, { backgroundColor: lineColor(leg.l) }]}>{i + 1}</Text>
-                  <Text style={styles.legText}>
-                    اركب خط {leg.l} من {leg.f} — انزل عند {leg.t}
-                  </Text>
-                </View>
-              ))}
-              {usedLineDetails.map((l) => (
-                <View key={l.name} style={styles.lineDetail}>
-                  <Text style={styles.lineDetailTitle}>خط {l.name}</Text>
-                  {l.notes ? <Text style={styles.lineDetailText}>{l.notes}</Text> : null}
-                  {l.outbound_path ? (
-                    <Text style={styles.lineDetailText}>الذهاب: {l.outbound_path}</Text>
-                  ) : null}
-                  {l.return_path ? (
-                    <Text style={styles.lineDetailText}>العودة: {l.return_path}</Text>
-                  ) : null}
-                </View>
-              ))}
-              <Pressable
-                style={styles.showOnMapButton}
-                onPress={() => router.push({ pathname: '/map', params: { from: fromName, to: toName } })}>
-                <FontAwesome5 name="map-marked-alt" size={14} color={colors.white} solid />
-                <Text style={styles.showOnMapText}>عرض هذا المسار على الخريطة</Text>
-              </Pressable>
-            </>
-          )}
-        </View>
+          <View style={styles.resultBox}>
+            {fromName === toName ? (
+              <Text style={styles.resultText}>نقطة البداية هي نفس الوجهة — اختار وجهة مختلفة.</Text>
+            ) : !routePlan ? (
+              <Text style={styles.resultText}>مفيش طريق ميكروباص بين النقطتين دول.</Text>
+            ) : (
+              <>
+                <Text style={styles.resultText}>{routeInstruction}</Text>
+                <Text style={styles.transfers}>
+                  {transfers === 0 ? 'مباشر — خط واحد' : `تبديل خط سرفيس ${transfers} ${transfers === 1 ? 'مرة' : 'مرات'}`}
+                </Text>
+                {routePlan.map((leg, i) => (
+                  <View key={`${leg.l}-${leg.f}-${leg.t}-${i}`} style={styles.legRow}>
+                    <Text style={[styles.legNum, { backgroundColor: lineColor(leg.l) }]}>{i + 1}</Text>
+                    <Text style={styles.legText}>
+                      اركب خط {leg.l} من {leg.f} — انزل عند {leg.t}
+                    </Text>
+                  </View>
+                ))}
+                {usedLineDetails.map((l) => (
+                  <View key={l.name} style={styles.lineDetail}>
+                    <Text style={styles.lineDetailTitle}>خط {l.name}</Text>
+                    {l.notes ? <Text style={styles.lineDetailText}>{l.notes}</Text> : null}
+                    {l.outbound_path ? (
+                      <Text style={styles.lineDetailText}>الذهاب: {l.outbound_path}</Text>
+                    ) : null}
+                    {l.return_path ? (
+                      <Text style={styles.lineDetailText}>العودة: {l.return_path}</Text>
+                    ) : null}
+                  </View>
+                ))}
+                <Pressable
+                  style={styles.showOnMapButton}
+                  onPress={() => router.push({ pathname: '/map', params: { from: fromName, to: toName } })}>
+                  <MapIcon size={14} color={colors.surface} />
+                  <Text style={styles.showOnMapText}>عرض هذا المسار على الخريطة</Text>
+                </Pressable>
+              </>
+            )}
+          </View>
         </View>
       </View>
 
@@ -320,15 +339,15 @@ export default function TransportScreen() {
             <Pressable
               style={styles.lineHeader}
               onPress={() => setExpandedLine(expanded ? null : line.name)}>
-              <FontAwesome5 name="bus" size={16} color={lineColor(line.name)} solid />
+              <Bus size={16} color={lineColor(line.name)} />
               <View style={[styles.lineDot, { backgroundColor: lineColor(line.name) }]} />
               <Text style={styles.lineName}>خط {line.name}</Text>
               <Text style={styles.count}>{stops.length} محطات</Text>
-              <FontAwesome5
-                name={expanded ? 'chevron-up' : 'chevron-down'}
-                size={12}
-                color={colors.muted}
-              />
+              {expanded ? (
+                <ChevronUp size={12} color={colors.textSecondary} />
+              ) : (
+                <ChevronDown size={12} color={colors.textSecondary} />
+              )}
             </Pressable>
             {expanded ? (
               <View style={styles.stopsList}>
@@ -386,12 +405,15 @@ export default function TransportScreen() {
       {TRANSIT_HUBS.map((hub) => (
         <View key={hub.id} style={styles.card}>
           <View style={styles.hubHeader}>
-            <FontAwesome5
-              name={hub.iconType === 'ferry' ? 'ship' : hub.iconType === 'train' ? 'train' : hub.iconType === 'car' ? 'car' : 'bus'}
-              size={16}
-              color={colors.navy}
-              solid
-            />
+            {hub.iconType === 'ferry' ? (
+              <Ship size={16} color={colors.primary} />
+            ) : hub.iconType === 'train' ? (
+              <Train size={16} color={colors.primary} />
+            ) : hub.iconType === 'car' ? (
+              <Car size={16} color={colors.primary} />
+            ) : (
+              <Bus size={16} color={colors.primary} />
+            )}
             <Text style={styles.hubName}>{hub.name}</Text>
           </View>
           <Text style={styles.hubCategory}>{hub.category} — {hub.area}</Text>
@@ -400,7 +422,7 @@ export default function TransportScreen() {
           <Text style={styles.hubMeta}>التكلفة: {hub.cost}</Text>
           <Pressable style={styles.hubLink} onPress={() => Linking.openURL(hub.maps_url)}>
             <Text style={styles.hubLinkText}>الموقع على خرائط جوجل</Text>
-            <FontAwesome5 name="external-link-alt" size={11} color={colors.tealDark} />
+            <ExternalLink size={11} color={colors.primary} />
           </Pressable>
         </View>
       ))}
@@ -421,57 +443,54 @@ export default function TransportScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.paper },
-  content: { padding: 16, paddingBottom: 32 },
-  headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  title: { fontSize: 20, fontWeight: '800', color: colors.ink, textAlign: 'right' },
-  subtitle: { fontSize: 13, color: colors.muted, marginTop: 4, textAlign: 'right' },
+  container: { flex: 1, backgroundColor: colors.background },
+  content: { padding: spacing.lg, paddingBottom: spacing.xxxl },
+  headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
+  subtitle: { flex: 1, fontSize: 13, fontFamily: fonts.regular, color: colors.textSecondary, textAlign: 'right' },
   mapButton: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: colors.navy,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 10,
+    backgroundColor: colors.primary,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    borderRadius: radii.sm,
   },
-  mapButtonText: { color: colors.white, fontSize: 13, fontWeight: '800' },
-  liveBadge: { color: colors.teal, fontSize: 12, fontWeight: '700', marginTop: 8, textAlign: 'right' },
-  offlineBadge: { color: '#B7791F', fontSize: 12, fontWeight: '700', marginTop: 8, textAlign: 'right' },
+  mapButtonText: { color: colors.surface, fontSize: 13, fontFamily: fonts.bold },
+  liveBadge: { color: colors.success, fontSize: 12, fontFamily: fonts.bold, marginTop: spacing.sm, textAlign: 'right' },
+  offlineBadge: { color: colors.warning, fontSize: 12, fontFamily: fonts.bold, marginTop: spacing.sm, textAlign: 'right' },
   card: {
     backgroundColor: colors.surface,
-    borderRadius: radius.card,
+    borderRadius: radii.md,
     borderWidth: 1,
-    borderColor: colors.line,
-    padding: 14,
-    marginTop: 12,
-    ...shadows.card,
+    borderColor: colors.border,
+    padding: spacing.lg,
+    marginTop: spacing.md,
   },
   plannerCard: { padding: 0, overflow: 'hidden' },
   plannerHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    backgroundColor: colors.navyDeep,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
+    gap: spacing.sm,
+    backgroundColor: colors.primaryDeep,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
   },
-  plannerHeaderTitle: { fontSize: 16, fontWeight: '900', color: colors.white, textAlign: 'right' },
-  plannerBody: { padding: 14 },
-  cardTitle: { fontSize: 16, fontWeight: '800', color: colors.ink, marginBottom: 10, textAlign: 'right' },
+  plannerHeaderTitle: { fontSize: 16, fontFamily: fonts.extraBold, color: colors.surface, textAlign: 'right' },
+  plannerBody: { padding: spacing.lg },
   field: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: colors.surface2,
+    backgroundColor: colors.background,
     borderWidth: 1,
-    borderColor: colors.line,
-    borderRadius: 12,
-    paddingHorizontal: 12,
-    paddingVertical: 12,
+    borderColor: colors.border,
+    borderRadius: radii.sm,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.md,
   },
-  fieldLabel: { fontSize: 13, fontWeight: '800', color: colors.muted, marginEnd: 8 },
-  fieldValue: { flex: 1, fontSize: 15, fontWeight: '700', color: colors.ink, textAlign: 'right' },
-  swapRow: { flexDirection: 'row', gap: 8, marginVertical: 8 },
+  fieldLabel: { fontSize: 13, fontFamily: fonts.bold, color: colors.textSecondary, marginEnd: spacing.sm },
+  fieldValue: { flex: 1, fontSize: 15, fontFamily: fonts.bold, color: colors.text, textAlign: 'right' },
+  swapRow: { flexDirection: 'row', gap: spacing.sm, marginVertical: spacing.sm },
   swapButton: {
     flex: 1,
     flexDirection: 'row',
@@ -479,10 +498,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 6,
     paddingVertical: 9,
-    borderRadius: 10,
-    backgroundColor: colors.surface2,
+    borderRadius: radii.sm,
+    backgroundColor: colors.background,
     borderWidth: 1,
-    borderColor: colors.line,
+    borderColor: colors.border,
   },
   locateButton: {
     flex: 1,
@@ -491,125 +510,117 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 6,
     paddingVertical: 9,
-    borderRadius: 10,
-    backgroundColor: colors.surface2,
+    borderRadius: radii.sm,
+    backgroundColor: colors.background,
     borderWidth: 1,
-    borderColor: colors.line,
+    borderColor: colors.border,
   },
-  swapText: { fontSize: 13, fontWeight: '800', color: colors.navy },
-  locationNote: { fontSize: 12, color: colors.tealDark, marginTop: 8, textAlign: 'right' },
-  resultBox: {
-    marginTop: 10,
-    backgroundColor: colors.surface2,
-    borderRadius: 12,
-    padding: 12,
-  },
-  resultText: { fontSize: 15, fontWeight: '800', color: colors.ink, lineHeight: 24, textAlign: 'right' },
-  transfers: { fontSize: 12, fontWeight: '700', color: colors.muted, marginTop: 6, textAlign: 'right' },
-  legRow: { flexDirection: 'row', alignItems: 'flex-start', marginTop: 8, gap: 8 },
+  swapText: { fontSize: 13, fontFamily: fonts.bold, color: colors.primary },
+  locationNote: { fontSize: 12, fontFamily: fonts.regular, color: colors.primary, marginTop: spacing.sm, textAlign: 'right' },
+  resultBox: { marginTop: spacing.sm, backgroundColor: colors.background, borderRadius: radii.sm, padding: spacing.md },
+  resultText: { fontSize: 15, fontFamily: fonts.bold, color: colors.text, lineHeight: 24, textAlign: 'right' },
+  transfers: { fontSize: 12, fontFamily: fonts.bold, color: colors.textSecondary, marginTop: 6, textAlign: 'right' },
+  legRow: { flexDirection: 'row', alignItems: 'flex-start', marginTop: spacing.sm, gap: spacing.sm },
   legNum: {
     width: 22,
     height: 22,
     borderRadius: 11,
-    backgroundColor: colors.navy,
-    color: colors.white,
+    color: colors.surface,
     fontSize: 12,
-    fontWeight: '800',
+    fontFamily: fonts.bold,
     textAlign: 'center',
     lineHeight: 22,
   },
-  legText: { flex: 1, fontSize: 13, color: colors.ink, lineHeight: 20, textAlign: 'right' },
-  lineDetail: { marginTop: 10, borderTopWidth: 1, borderTopColor: colors.line, paddingTop: 8 },
-  lineDetailTitle: { fontSize: 13, fontWeight: '800', color: colors.navy, textAlign: 'right' },
-  lineDetailText: { fontSize: 12, color: colors.muted, lineHeight: 18, marginTop: 4, textAlign: 'right' },
+  legText: { flex: 1, fontSize: 14, fontFamily: fonts.regular, color: colors.text, lineHeight: 22, textAlign: 'right' },
+  lineDetail: { marginTop: spacing.md, borderTopWidth: 1, borderTopColor: colors.border, paddingTop: spacing.sm },
+  lineDetailTitle: { fontSize: 14, fontFamily: fonts.bold, color: colors.text, textAlign: 'right' },
+  lineDetailText: { fontSize: 13, fontFamily: fonts.regular, color: colors.textSecondary, lineHeight: 20, marginTop: 4, textAlign: 'right' },
   showOnMapButton: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
-    backgroundColor: colors.navy,
-    borderRadius: 10,
+    gap: 6,
+    backgroundColor: colors.primary,
+    borderRadius: radii.pill,
     paddingVertical: 10,
-    marginTop: 12,
+    marginTop: spacing.md,
   },
-  showOnMapText: { color: colors.white, fontSize: 13, fontWeight: '800' },
-  sectionHint: { fontSize: 12, color: colors.muted, marginTop: 4, textAlign: 'right' },
+  showOnMapText: { color: colors.surface, fontSize: 13, fontFamily: fonts.bold },
+  sectionHint: { fontSize: 13, fontFamily: fonts.regular, color: colors.textSecondary, lineHeight: 20, textAlign: 'right', marginBottom: spacing.sm },
   tripCard: {
     backgroundColor: colors.surface,
-    borderRadius: radius.card,
     borderWidth: 1,
-    borderColor: colors.line,
-    padding: 14,
-    marginTop: 10,
-    ...shadows.card,
+    borderColor: colors.border,
+    borderRadius: radii.md,
+    padding: spacing.lg,
+    marginBottom: spacing.md,
   },
-  tripHeader: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 },
-  tripTitle: { flex: 1, fontSize: 14, fontWeight: '800', color: colors.ink, lineHeight: 20, textAlign: 'right' },
+  tripHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
+  tripTitle: { flex: 1, fontSize: 15, fontFamily: fonts.bold, color: colors.text, textAlign: 'right' },
   unconfirmedBadge: {
-    fontSize: 10,
-    fontWeight: '800',
-    color: '#92400E',
     backgroundColor: '#FEF3C7',
-    paddingHorizontal: 8,
+    color: '#92400E',
+    fontSize: 11,
+    fontFamily: fonts.bold,
+    borderRadius: radii.pill,
+    paddingHorizontal: spacing.sm,
     paddingVertical: 3,
-    borderRadius: 10,
     overflow: 'hidden',
   },
-  tripText: { fontSize: 13, color: colors.muted, lineHeight: 20, marginTop: 8, textAlign: 'right' },
-  tripUse: { fontSize: 12, fontWeight: '800', color: colors.tealDark, marginTop: 8, textAlign: 'right' },
-  lineHeader: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  lineName: { flex: 1, fontSize: 16, fontWeight: '800', color: colors.ink, textAlign: 'right' },
-  count: { fontSize: 12, color: colors.muted },
-  stopsList: { marginTop: 12, borderTopWidth: 1, borderTopColor: colors.line, paddingTop: 8 },
+  tripText: { fontSize: 13, fontFamily: fonts.regular, color: colors.textSecondary, lineHeight: 20, marginTop: spacing.sm, textAlign: 'right' },
+  tripUse: { fontSize: 13, fontFamily: fonts.bold, color: colors.primary, marginTop: spacing.sm, textAlign: 'right' },
+  lineHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   lineDot: { width: 10, height: 10, borderRadius: 5 },
-  stopRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, paddingVertical: 5 },
-  timeline: { width: 14, alignItems: 'center', alignSelf: 'stretch' },
-  timelineDot: { width: 14, height: 14, borderRadius: 7, borderWidth: 2 },
-  timelineLine: { width: 2, flex: 1, marginTop: 2 },
-  stopTextWrap: { flex: 1 },
-  stopName: { fontSize: 14, color: colors.ink, textAlign: 'right' },
-  stopNote: { fontSize: 12, color: colors.muted, marginTop: 2, textAlign: 'right' },
-  lineNote: { fontSize: 12, color: colors.muted, lineHeight: 18, marginTop: 6, textAlign: 'right' },
+  lineName: { flex: 1, fontSize: 15, fontFamily: fonts.bold, color: colors.text, textAlign: 'right' },
+  count: { fontSize: 12, fontFamily: fonts.bold, color: colors.textSecondary },
+  stopsList: { marginTop: spacing.md, borderTopWidth: 1, borderTopColor: colors.border, paddingTop: spacing.md },
+  stopRow: { flexDirection: 'row', alignItems: 'flex-start', paddingVertical: 6 },
+  timeline: { width: 16, alignItems: 'center' },
+  timelineDot: { width: 12, height: 12, borderRadius: 6, borderWidth: 2 },
+  timelineLine: { width: 2, flex: 1, minHeight: 18 },
+  stopTextWrap: { flex: 1, marginStart: spacing.sm },
+  stopName: { fontSize: 14, fontFamily: fonts.regular, color: colors.text, textAlign: 'right' },
+  stopNote: { fontSize: 12, fontFamily: fonts.regular, color: colors.textSecondary, marginTop: 2, textAlign: 'right' },
+  lineNote: { fontSize: 13, fontFamily: fonts.regular, color: colors.textSecondary, lineHeight: 20, marginTop: spacing.sm, textAlign: 'right' },
   lineMapButton: {
-    marginTop: 10,
-    paddingVertical: 9,
-    borderRadius: 10,
-    backgroundColor: colors.surface2,
-    borderWidth: 1,
-    borderColor: colors.line,
-    alignItems: 'center',
+    alignSelf: 'flex-start',
+    backgroundColor: '#EFF6FF',
+    borderRadius: radii.pill,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.sm,
+    marginTop: spacing.md,
   },
-  lineMapText: { fontSize: 13, fontWeight: '800', color: colors.navy },
-  hubHeader: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  hubName: { flex: 1, fontSize: 14, fontWeight: '800', color: colors.ink, textAlign: 'right' },
-  hubCategory: { fontSize: 12, fontWeight: '700', color: colors.tealDark, marginTop: 6, textAlign: 'right' },
-  hubDesc: { fontSize: 13, color: colors.muted, lineHeight: 20, marginTop: 6, textAlign: 'right' },
-  hubMeta: { fontSize: 12, color: colors.ink, marginTop: 4, textAlign: 'right' },
-  hubLink: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 10, justifyContent: 'flex-end' },
-  hubLinkText: { fontSize: 12, fontWeight: '800', color: colors.tealDark },
-  modalBackdrop: { flex: 1, backgroundColor: 'rgba(7,30,74,0.5)', justifyContent: 'flex-end' },
+  lineMapText: { fontSize: 13, fontFamily: fonts.bold, color: colors.primary },
+  hubHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  hubName: { flex: 1, fontSize: 15, fontFamily: fonts.bold, color: colors.text, textAlign: 'right' },
+  hubCategory: { fontSize: 12, fontFamily: fonts.bold, color: colors.textSecondary, marginTop: 6, textAlign: 'right' },
+  hubDesc: { fontSize: 13, fontFamily: fonts.regular, color: colors.text, lineHeight: 20, marginTop: 6, textAlign: 'right' },
+  hubMeta: { fontSize: 12, fontFamily: fonts.regular, color: colors.textSecondary, marginTop: 4, textAlign: 'right' },
+  hubLink: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: spacing.sm },
+  hubLinkText: { fontSize: 13, fontFamily: fonts.bold, color: colors.primary },
+  modalBackdrop: { flex: 1, backgroundColor: 'rgba(17,24,39,0.5)', justifyContent: 'flex-end' },
   modalCard: {
     backgroundColor: colors.surface,
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
+    borderTopLeftRadius: radii.xl,
+    borderTopRightRadius: radii.xl,
+    padding: spacing.lg,
     maxHeight: '80%',
-    padding: 16,
   },
-  modalHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  modalTitle: { fontSize: 16, fontWeight: '800', color: colors.ink },
+  modalHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: spacing.md },
+  modalTitle: { fontSize: 16, fontFamily: fonts.bold, color: colors.text, textAlign: 'right' },
   searchInput: {
+    backgroundColor: colors.background,
     borderWidth: 1,
-    borderColor: colors.line,
-    borderRadius: 10,
-    paddingHorizontal: 12,
+    borderColor: colors.border,
+    borderRadius: radii.sm,
+    paddingHorizontal: spacing.md,
     paddingVertical: 10,
-    marginTop: 12,
-    fontSize: 14,
-    color: colors.ink,
-    backgroundColor: colors.surface2,
+    fontSize: 15,
+    color: colors.text,
+    marginBottom: spacing.sm,
   },
-  stopRowText: { flex: 1 },
-  stopRowName: { fontSize: 14, color: colors.ink, textAlign: 'right' },
-  stopRowDistrict: { fontSize: 12, color: colors.muted, marginTop: 2, textAlign: 'right' },
-  empty: { color: colors.muted, textAlign: 'center', marginTop: 24, fontSize: 14 },
+  stopRowText: { flex: 1, marginStart: spacing.sm },
+  stopRowName: { fontSize: 14, fontFamily: fonts.regular, color: colors.text, textAlign: 'right' },
+  stopRowDistrict: { fontSize: 12, fontFamily: fonts.regular, color: colors.textSecondary, marginTop: 2, textAlign: 'right' },
+  empty: { fontSize: 14, fontFamily: fonts.regular, color: colors.textSecondary, textAlign: 'center', marginTop: spacing.xl },
 });

@@ -47,7 +47,7 @@ export interface Place {
 export function mapDbPlace(item: DbPlaceRow): Place {
   return {
     id: item.id,
-    cat: item.categories?.code || 'fun',
+    cat: item.categories?.code || '',
     name: item.name_ar || '',
     area: item.area_ar || '',
     description: item.description_ar || '',

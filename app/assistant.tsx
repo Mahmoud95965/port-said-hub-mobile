@@ -1,23 +1,20 @@
-// AI assistant — the website's AssistantChat as a full screen
-// (POST /api/assistant, src/lib/assistant.ts).
+// AI assistant — redesign (redesign-v2). UI ONLY: the chat chrome was
+// restyled to the new system (white chat, primary user bubbles, primary
+// send button). Behaviour preserved verbatim from main @ efa3ca7:
+// POST /api/assistant via askAssistant (src/lib/assistant.ts) with the
+// ps_session cookie, sign-in gate, ?ask= deep-link auto-send, GPS
+// location for "nearest" questions, suggested places as cards (tap to
+// open the place), the server's map action as an explicit button, quick
+// prompts from PRIMARY_PROMPTS / SECONDARY_PROMPTS (no invented prompts),
+// typing state, reset.
 //
-// Round-4: moved OUT of the tabs group into a Stack screen. As a
-// hidden tab (href: null) expo-router 58 made the route unreachable —
-// router.push('/assistant') bounced back to Home, so the floating
-// button only "refreshed" the home page. As a Stack screen the same
-// push opens it.
-//
-// Same behaviour as the website: concise replies from live DB data
-// only, per-user (the server reads the signed-in account from the
-// ps_session cookie — sign-in required), quick prompts, optional
-// GPS location for "nearest" questions, suggested places as cards
-// (tap one to open its detail), and the server's map action as an
-// explicit button (the website auto-navigates after its typewriter
-// finishes; on a phone an explicit button is clearer).
-// Rate limits are enforced server-side (10/min per user) and the
-// server's own message is shown verbatim.
+// Structured data: the API returns reply (text) + suggestedPlaces +
+// mapAction + userDistrict — there is NO itinerary structure in the
+// response, so nothing itinerary-shaped is rendered; the structured
+// suggested-place cards are the structured rendering.
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import type { JSX } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -28,10 +25,16 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { FontAwesome5 } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as Location from 'expo-location';
-import { colors } from '@/lib/theme';
+import {
+  Bot,
+  LocateFixed,
+  MapPin,
+  RotateCcw,
+  Send,
+} from 'lucide-react-native';
+import { colors, fonts, radii } from '@/lib/theme';
 import { useAuth } from '@/lib/auth';
 import {
   askAssistant,
@@ -84,7 +87,7 @@ function nextMsgId(prefix: string): string {
   return `${prefix}-${Date.now()}-${msgCounter}`;
 }
 
-export default function AssistantScreen() {
+export default function AssistantScreen(): JSX.Element {
   const { user, loading } = useAuth();
   // Deep link from Home's "جرّب تسأل" chip: ?ask=<a real quick prompt>.
   const { ask } = useLocalSearchParams<{ ask?: string }>();
@@ -95,53 +98,55 @@ export default function AssistantScreen() {
   const [userLocation, setUserLocation] = useState<{ lat: number; lng: number } | null>(null);
   const [locating, setLocating] = useState(false);
   const [locationNote, setLocationNote] = useState<string | null>(null);
-  const listRef = useRef<FlatList<ChatMessage>>(null);
+  // Ref typed on the one FlatList method this screen uses, so it stays
+  // valid without depending on FlatList's generic component type.
+  const listRef = useRef<FlatList<ChatMessage> | null>(null);
 
-  const scrollToEnd = () => {
+  const scrollToEnd = (): void => {
     listRef.current?.scrollToEnd({ animated: true });
   };
 
   // useCallback so the ?ask auto-send effect below doesn't re-run
   // on every render (its deps include handleSend).
   const handleSend = useCallback(
-    async (rawText?: string) => {
-    const text = (rawText ?? input).trim();
-    if (!text || sending) return;
-    setInput('');
-    const userMsg: ChatMessage = { id: nextMsgId('usr'), role: 'me', text };
-    const history = [...messages, userMsg].slice(-7, -1).map((m) => ({ role: m.role, text: m.text }));
-    setMessages((prev) => [...prev, userMsg]);
-    setSending(true);
-    const result = await askAssistant(text, history, userLocation);
-    setSending(false);
-    if (result.ok) {
-      const botMsg: ChatMessage = {
-        id: nextMsgId('bot'),
-        role: 'bot',
-        text: result.data.reply || 'أنا معك! اسألني عن أي مكان في بورسعيد.',
-        suggestedPlaces: result.data.suggestedPlaces,
-        mapAction: result.data.mapAction,
-      };
-      setMessages((prev) => [...prev, botMsg]);
-      if (result.data.userDistrict) {
-        setLocationNote(`موقعك في: ${result.data.userDistrict}`);
-      }
-    } else {
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: nextMsgId('bot-err'),
+    async (rawText?: string): Promise<void> => {
+      const text = (rawText ?? input).trim();
+      if (!text || sending) return;
+      setInput('');
+      const userMsg: ChatMessage = { id: nextMsgId('usr'), role: 'me', text };
+      const history = [...messages, userMsg].slice(-7, -1).map((m) => ({ role: m.role, text: m.text }));
+      setMessages((prev) => [...prev, userMsg]);
+      setSending(true);
+      const result = await askAssistant(text, history, userLocation);
+      setSending(false);
+      if (result.ok) {
+        const botMsg: ChatMessage = {
+          id: nextMsgId('bot'),
           role: 'bot',
-          text: `عفواً: ${result.message}`,
-          isError: true,
-        },
-      ]);
-    }
+          text: result.data.reply || 'أنا معك! اسألني عن أي مكان في بورسعيد.',
+          suggestedPlaces: result.data.suggestedPlaces,
+          mapAction: result.data.mapAction,
+        };
+        setMessages((prev) => [...prev, botMsg]);
+        if (result.data.userDistrict) {
+          setLocationNote(`موقعك في: ${result.data.userDistrict}`);
+        }
+      } else {
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: nextMsgId('bot-err'),
+            role: 'bot',
+            text: `عفواً: ${result.message}`,
+            isError: true,
+          },
+        ]);
+      }
     },
     [input, sending, messages, userLocation],
   );
 
-  const handleReset = () => {
+  const handleReset = (): void => {
     setMessages([
       {
         id: nextMsgId('new'),
@@ -161,7 +166,7 @@ export default function AssistantScreen() {
     }
   }, [ask, user, handleSend]);
 
-  const handleGetLocation = () => {
+  const handleGetLocation = (): void => {
     setLocating(true);
     setLocationNote(null);
     Location.requestForegroundPermissionsAsync()
@@ -188,7 +193,7 @@ export default function AssistantScreen() {
   if (loading) {
     return (
       <View style={styles.center}>
-        <ActivityIndicator size="large" color={colors.gold} />
+        <ActivityIndicator size="large" color={colors.primary} />
       </View>
     );
   }
@@ -196,7 +201,9 @@ export default function AssistantScreen() {
   if (!user) {
     return (
       <View style={styles.center}>
-        <FontAwesome5 name="robot" size={44} color={colors.navy} />
+        <View style={styles.gateIcon}>
+          <Bot size={44} color={colors.primary} />
+        </View>
         <Text style={styles.gateTitle}>مساعد بورسعيد الذكي</Text>
         <Text style={styles.gateText}>
           المساعد بيجاوب من بياناتك وحسابك — سجّل الدخول الأول عشان يستخدمه.
@@ -208,7 +215,7 @@ export default function AssistantScreen() {
     );
   }
 
-  const renderMessage = ({ item }: { item: ChatMessage }) => {
+  const renderMessage = ({ item }: { item: ChatMessage }): JSX.Element => {
     const isBot = item.role === 'bot';
     return (
       <View style={[styles.msgRow, isBot ? styles.msgRowBot : styles.msgRowMe]}>
@@ -243,7 +250,7 @@ export default function AssistantScreen() {
           ) : null}
           {isBot && item.mapAction ? (
             <Pressable style={styles.actionButton} onPress={() => runMapAction(item.mapAction!)}>
-              <FontAwesome5 name="map-marked-alt" size={14} color={colors.white} solid />
+              <MapPin size={14} color={colors.surface} />
               <Text style={styles.actionButtonText}>{mapActionLabel(item.mapAction)}</Text>
             </Pressable>
           ) : null}
@@ -256,11 +263,16 @@ export default function AssistantScreen() {
     <View style={styles.container}>
       <View style={styles.header}>
         <View style={styles.headerTitleBox}>
-          <FontAwesome5 name="robot" size={18} color={colors.navy} solid />
-          <Text style={styles.headerTitle}>مساعد بورسعيد الذكي</Text>
+          <View style={styles.headerIcon}>
+            <Bot size={18} color={colors.surface} />
+          </View>
+          <View>
+            <Text style={styles.headerTitle}>مساعد بورسعيد الذكي</Text>
+            <Text style={styles.headerSubtitle}>بيجاوب من أماكن ومواصلات حقيقية</Text>
+          </View>
         </View>
         <Pressable style={styles.resetButton} onPress={handleReset}>
-          <FontAwesome5 name="redo" size={14} color={colors.muted} solid />
+          <RotateCcw size={14} color={colors.textSecondary} />
           <Text style={styles.resetText}>جديدة</Text>
         </Pressable>
       </View>
@@ -274,14 +286,14 @@ export default function AssistantScreen() {
       <FlatList
         ref={listRef}
         data={messages}
-        keyExtractor={(m) => m.id}
+        keyExtractor={(m: ChatMessage) => m.id}
         renderItem={renderMessage}
         contentContainerStyle={styles.listContent}
         onContentSizeChange={scrollToEnd}
         ListFooterComponent={
           sending ? (
             <View style={styles.typing}>
-              <ActivityIndicator size="small" color={colors.teal} />
+              <ActivityIndicator size="small" color={colors.primary} />
               <Text style={styles.typingText}>المساعد يكتب الآن...</Text>
             </View>
           ) : undefined
@@ -319,9 +331,9 @@ export default function AssistantScreen() {
           onPress={handleGetLocation}
           disabled={locating}>
           {locating ? (
-            <ActivityIndicator size="small" color={colors.white} />
+            <ActivityIndicator size="small" color={colors.surface} />
           ) : (
-            <FontAwesome5 name="location-arrow" size={15} color={colors.white} solid />
+            <LocateFixed size={15} color={colors.surface} />
           )}
         </Pressable>
         <TextInput
@@ -329,7 +341,7 @@ export default function AssistantScreen() {
           value={input}
           onChangeText={setInput}
           placeholder="اسأل عن أي مكان أو مطعم في بورسعيد..."
-          placeholderTextColor={colors.muted}
+          placeholderTextColor={colors.textSecondary}
           textAlign="right"
           returnKeyType="send"
           onSubmitEditing={() => void handleSend()}
@@ -338,7 +350,7 @@ export default function AssistantScreen() {
           style={[styles.sendButton, (!input.trim() || sending) && styles.buttonDisabled]}
           onPress={() => void handleSend()}
           disabled={!input.trim() || sending}>
-          <FontAwesome5 name="paper-plane" size={15} color={colors.white} solid />
+          <Send size={15} color={colors.surface} />
         </Pressable>
       </View>
     </View>
@@ -346,68 +358,85 @@ export default function AssistantScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.paper },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.paper, padding: 24, gap: 12 },
-  gateTitle: { fontSize: 20, fontWeight: '900', color: colors.ink, textAlign: 'center' },
-  gateText: { fontSize: 14, color: colors.muted, textAlign: 'center', lineHeight: 22 },
-  gateButton: { backgroundColor: colors.teal, borderRadius: 14, paddingVertical: 13, paddingHorizontal: 28, marginTop: 6 },
-  gateButtonText: { color: colors.white, fontSize: 15, fontWeight: '800' },
+  container: { flex: 1, backgroundColor: colors.background },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.background, padding: 24, gap: 12 },
+  gateIcon: {
+    width: 88,
+    height: 88,
+    borderRadius: 44,
+    backgroundColor: '#DBEAFE',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  gateTitle: { fontSize: 20, fontFamily: fonts.extraBold, color: colors.text, textAlign: 'center' },
+  gateText: { fontSize: 14, fontFamily: fonts.regular, color: colors.textSecondary, textAlign: 'center', lineHeight: 22 },
+  gateButton: { backgroundColor: colors.primary, borderRadius: radii.md, paddingVertical: 13, paddingHorizontal: 28, marginTop: 6 },
+  gateButtonText: { color: colors.surface, fontSize: 15, fontFamily: fonts.bold },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     backgroundColor: colors.surface,
     borderBottomWidth: 1,
-    borderBottomColor: colors.line,
+    borderBottomColor: colors.border,
     paddingHorizontal: 14,
     paddingVertical: 10,
   },
-  headerTitleBox: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  headerTitle: { fontSize: 16, fontWeight: '900', color: colors.ink },
+  headerTitleBox: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  headerIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  headerTitle: { fontSize: 16, fontFamily: fonts.extraBold, color: colors.text },
+  headerSubtitle: { fontSize: 11, fontFamily: fonts.regular, color: colors.textSecondary, marginTop: 1 },
   resetButton: { flexDirection: 'row', alignItems: 'center', gap: 6, padding: 6 },
-  resetText: { fontSize: 13, fontWeight: '800', color: colors.muted },
+  resetText: { fontSize: 13, fontFamily: fonts.bold, color: colors.textSecondary },
   locationNoteBox: {
     backgroundColor: colors.surface,
     borderBottomWidth: 1,
-    borderBottomColor: colors.line,
+    borderBottomColor: colors.border,
     paddingVertical: 8,
     paddingHorizontal: 14,
   },
-  locationNote: { fontSize: 12, color: colors.tealDark, textAlign: 'center' },
+  locationNote: { fontSize: 12, fontFamily: fonts.bold, color: colors.primaryDeep, textAlign: 'center' },
   listContent: { padding: 14, gap: 10 },
   msgRow: { flexDirection: 'row' },
   msgRowBot: { justifyContent: 'flex-start' },
   msgRowMe: { justifyContent: 'flex-end' },
-  bubble: { maxWidth: '86%', borderRadius: 16, padding: 12 },
-  bubbleBot: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, borderTopRightRadius: 4 },
-  bubbleMe: { backgroundColor: colors.navy, borderTopLeftRadius: 4 },
-  bubbleError: { backgroundColor: '#FDECEA', borderColor: colors.danger },
-  bubbleText: { fontSize: 14, color: colors.ink, lineHeight: 22, textAlign: 'right' },
-  bubbleTextMe: { color: colors.white },
-  placesBox: { marginTop: 10, paddingTop: 10, borderTopWidth: 1, borderTopColor: colors.line, gap: 8 },
-  placesTitle: { fontSize: 12, fontWeight: '800', color: colors.tealDark, textAlign: 'right' },
+  bubble: { maxWidth: '86%', borderRadius: radii.lg, padding: 12 },
+  bubbleBot: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderTopRightRadius: 4 },
+  bubbleMe: { backgroundColor: colors.primary, borderTopLeftRadius: 4 },
+  bubbleError: { backgroundColor: '#FEF2F2', borderColor: colors.danger },
+  bubbleText: { fontSize: 14, fontFamily: fonts.regular, color: colors.text, lineHeight: 22, textAlign: 'right' },
+  bubbleTextMe: { color: colors.surface },
+  placesBox: { marginTop: 10, paddingTop: 10, borderTopWidth: 1, borderTopColor: colors.border, gap: 8 },
+  placesTitle: { fontSize: 12, fontFamily: fonts.bold, color: colors.primaryDeep, textAlign: 'right' },
   placeCard: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: colors.paper,
+    backgroundColor: colors.background,
     borderWidth: 1,
-    borderColor: colors.line,
-    borderRadius: 12,
+    borderColor: colors.border,
+    borderRadius: radii.md,
     padding: 10,
     gap: 8,
   },
   placeTextBox: { flex: 1 },
-  placeName: { fontSize: 14, fontWeight: '800', color: colors.ink, textAlign: 'right' },
-  placeArea: { fontSize: 12, color: colors.muted, textAlign: 'right', marginTop: 2 },
+  placeName: { fontSize: 14, fontFamily: fonts.bold, color: colors.text, textAlign: 'right' },
+  placeArea: { fontSize: 12, fontFamily: fonts.regular, color: colors.textSecondary, textAlign: 'right', marginTop: 2 },
   placeBadges: { flexDirection: 'row', gap: 6 },
   placeBadge: {
     fontSize: 11,
-    fontWeight: '800',
-    color: colors.tealDark,
+    fontFamily: fonts.bold,
+    color: colors.primaryDeep,
     backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: colors.line,
+    borderColor: colors.border,
     borderRadius: 8,
     paddingHorizontal: 8,
     paddingVertical: 3,
@@ -417,12 +446,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    backgroundColor: colors.teal,
-    borderRadius: 12,
+    backgroundColor: colors.primary,
+    borderRadius: radii.md,
     paddingVertical: 10,
     marginTop: 10,
   },
-  actionButtonText: { color: colors.white, fontSize: 13, fontWeight: '800' },
+  actionButtonText: { color: colors.surface, fontSize: 13, fontFamily: fonts.bold },
   typing: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -430,58 +459,59 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
     backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: colors.line,
-    borderRadius: 12,
+    borderColor: colors.border,
+    borderRadius: radii.md,
     paddingHorizontal: 12,
     paddingVertical: 8,
   },
-  typingText: { fontSize: 12, fontWeight: '800', color: colors.muted },
-  promptsBox: { backgroundColor: colors.surface, borderTopWidth: 1, borderTopColor: colors.line, paddingVertical: 8, gap: 6 },
+  typingText: { fontSize: 12, fontFamily: fonts.bold, color: colors.textSecondary },
+  promptsBox: { backgroundColor: colors.surface, borderTopWidth: 1, borderTopColor: colors.border, paddingVertical: 8, gap: 6 },
   promptsRow: { paddingHorizontal: 12, gap: 8 },
   promptChip: {
-    backgroundColor: colors.paper,
+    backgroundColor: colors.background,
     borderWidth: 1,
-    borderColor: colors.line,
-    borderRadius: 999,
+    borderColor: colors.border,
+    borderRadius: radii.pill,
     paddingHorizontal: 14,
     paddingVertical: 8,
   },
-  promptText: { fontSize: 12, fontWeight: '800', color: colors.ink },
+  promptText: { fontSize: 12, fontFamily: fonts.bold, color: colors.text },
   inputRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
     backgroundColor: colors.surface,
     borderTopWidth: 1,
-    borderTopColor: colors.line,
+    borderTopColor: colors.border,
     paddingHorizontal: 12,
     paddingVertical: 10,
   },
   locateButton: {
     width: 44,
     height: 44,
-    borderRadius: 12,
-    backgroundColor: colors.muted,
+    borderRadius: radii.md,
+    backgroundColor: colors.textSecondary,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  locateButtonOn: { backgroundColor: colors.teal },
+  locateButtonOn: { backgroundColor: colors.primary },
   input: {
     flex: 1,
-    backgroundColor: colors.paper,
+    backgroundColor: colors.background,
     borderWidth: 1,
-    borderColor: colors.line,
-    borderRadius: 12,
+    borderColor: colors.border,
+    borderRadius: radii.md,
     paddingHorizontal: 14,
     paddingVertical: 11,
     fontSize: 15,
-    color: colors.ink,
+    fontFamily: fonts.regular,
+    color: colors.text,
   },
   sendButton: {
     width: 44,
     height: 44,
-    borderRadius: 12,
-    backgroundColor: colors.teal,
+    borderRadius: radii.md,
+    backgroundColor: colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
   },

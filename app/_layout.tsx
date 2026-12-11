@@ -2,7 +2,25 @@ import { useEffect } from 'react';
 import { I18nManager } from 'react-native';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
-import { colors } from '@/lib/theme';
+import {
+  useFonts,
+  Tajawal_400Regular,
+  Tajawal_500Medium,
+  Tajawal_700Bold,
+  Tajawal_800ExtraBold,
+} from '@expo-google-fonts/tajawal';
+import {
+  Inter_400Regular,
+  Inter_500Medium,
+  Inter_600SemiBold,
+  Inter_700Bold,
+} from '@expo-google-fonts/inter';
+import {
+  IBMPlexSansArabic_400Regular,
+  IBMPlexSansArabic_500Medium,
+  IBMPlexSansArabic_700Bold,
+} from '@expo-google-fonts/ibm-plex-sans-arabic';
+import { colors, fonts } from '@/lib/theme';
 import { AppHeader } from '@/components/AppHeader';
 import { AuthProvider } from '@/lib/auth';
 
@@ -16,9 +34,33 @@ if (!I18nManager.isRTL) {
 SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
+  // Redesign v2: Tajawal (Arabic UI) + Inter (Latin/digits) + IBM Plex
+  // Sans Arabic (display headings). The splash stays visible until the
+  // fonts are ready (or have failed, so a font error can never leave the
+  // app stuck on the splash screen).
+  const [fontsLoaded, fontError] = useFonts({
+    Tajawal_400Regular,
+    Tajawal_500Medium,
+    Tajawal_700Bold,
+    Tajawal_800ExtraBold,
+    Inter_400Regular,
+    Inter_500Medium,
+    Inter_600SemiBold,
+    Inter_700Bold,
+    IBMPlexSansArabic_400Regular,
+    IBMPlexSansArabic_500Medium,
+    IBMPlexSansArabic_700Bold,
+  });
+
   useEffect(() => {
-    SplashScreen.hideAsync();
-  }, []);
+    if (fontsLoaded || fontError) {
+      SplashScreen.hideAsync();
+    }
+  }, [fontsLoaded, fontError]);
+
+  if (!fontsLoaded && !fontError) {
+    return null;
+  }
 
   return (
     <AuthProvider>
@@ -26,7 +68,7 @@ export default function RootLayout() {
         screenOptions={{
           headerStyle: { backgroundColor: colors.navyDeep },
           headerTintColor: colors.white,
-          headerTitleStyle: { fontWeight: '800' },
+          headerTitleStyle: { fontFamily: fonts.extraBold, fontWeight: '800' },
           contentStyle: { backgroundColor: colors.paper },
         }}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
@@ -75,6 +117,14 @@ export default function RootLayout() {
           options={{
             title: 'الخريطة',
             headerTitle: () => <AppHeader title="الخريطة" />,
+            headerBackTitle: 'رجوع',
+          }}
+        />
+        <Stack.Screen
+          name="transport"
+          options={{
+            title: 'المواصلات',
+            headerTitle: () => <AppHeader title="المواصلات" />,
             headerBackTitle: 'رجوع',
           }}
         />
