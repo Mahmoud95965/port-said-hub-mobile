@@ -328,11 +328,14 @@ export default function HomeScreen() {
         )}
       </ScrollView>
 
-      {/* Floating assistant button — the assistant tab was removed (5 tabs now). */}
+      {/* Floating assistant button — the assistant tab was removed (5 tabs now).
+          Round-3: smaller (52) and lifted clear of the tab bar, with the
+          scroll content padded 150 below so the last cards never sit
+          underneath it at rest. */}
       <Pressable
         style={({ pressed }) => [styles.fab, pressed && styles.fabPressed]}
         onPress={() => router.push('/assistant')}>
-        <FontAwesome5 name="robot" size={22} color={colors.navyDeep} solid />
+        <FontAwesome5 name="robot" size={20} color={colors.navyDeep} solid />
       </Pressable>
     </View>
   );
@@ -341,7 +344,7 @@ export default function HomeScreen() {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.paper },
   container: { flex: 1 },
-  content: { padding: 16, paddingBottom: 96 },
+  content: { padding: 16, paddingBottom: 150 },
   hero: {
     borderRadius: radius.card,
     padding: 18,
@@ -404,12 +407,14 @@ const styles = StyleSheet.create({
   empty: { color: colors.muted, textAlign: 'center', marginVertical: 20 },
   fab: {
     position: 'absolute',
-    bottom: 20,
+    bottom: 24,
     end: 16,
-    width: 56,
-    height: 56,
-    borderRadius: 28,
+    width: 52,
+    height: 52,
+    borderRadius: 26,
     backgroundColor: colors.gold,
+    borderWidth: 2,
+    borderColor: colors.white,
     alignItems: 'center',
     justifyContent: 'center',
     ...shadows.raised,

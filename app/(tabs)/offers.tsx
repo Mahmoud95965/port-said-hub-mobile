@@ -174,7 +174,9 @@ export default function OffersScreen() {
                   featured.tiers.map((tier, i) => (
                     <View key={`${tier.label}-${i}`} style={styles.tierRow}>
                       <Text style={styles.tierNum}>{i + 1}</Text>
-                      <Text style={styles.tierText} numberOfLines={2}>
+                      {/* Round-3: no numberOfLines — the full tier text wraps
+                          instead of truncating with "..." (tier 3 was cut). */}
+                      <Text style={styles.tierText}>
                         {tier.label} — خصم {tier.discount}%
                         {tier.free_hour ? ' + ساعة مجانية' : ''}
                         {tier.requires_photo ? ' · يحتاج تأكيد من التاجر' : ''}

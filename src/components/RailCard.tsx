@@ -27,8 +27,8 @@ export function RailCard({ place, onPress, distanceKm }: Props) {
       <LinearGradient colors={gradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.thumb}>
         <FontAwesome5
           name={cat?.icon ?? 'map-marker-alt'}
-          size={44}
-          color="rgba(255,255,255,0.35)"
+          size={52}
+          color="rgba(255,255,255,0.5)"
           solid
         />
         {place.rating != null ? (

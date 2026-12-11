@@ -122,7 +122,7 @@ export default function PlaceDetailScreen() {
           <FontAwesome5
             name={cat?.icon ?? 'map-marker-alt'}
             size={120}
-            color="rgba(255,255,255,0.14)"
+            color="rgba(255,255,255,0.22)"
             solid
             style={styles.heroWatermark}
           />

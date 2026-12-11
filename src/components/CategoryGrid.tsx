@@ -1,6 +1,7 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { FontAwesome5 } from '@expo/vector-icons';
-import { CATEGORIES, categoryTint, colors, radius, shadows, type CategoryCode } from '../lib/theme';
+import { LinearGradient } from 'expo-linear-gradient';
+import { CATEGORIES, colors, radius, shadows, type CategoryCode } from '../lib/theme';
 
 interface Props {
   onSelect: (code: CategoryCode) => void;
@@ -25,18 +26,22 @@ export function CategoryGrid({ onSelect, counts }: Props) {
           <Pressable
             key={cat.code}
             onPress={() => onSelect(cat.code)}
-            style={({ pressed }) => [
-              styles.tile,
-              { backgroundColor: categoryTint(cat) },
-              pressed && styles.pressed,
-            ]}>
-            <View style={[styles.iconBox, { backgroundColor: cat.color }]}>
-              <FontAwesome5 name={cat.icon} size={22} color={colors.white} solid />
-            </View>
-            <Text style={styles.label} numberOfLines={2}>
-              {cat.title}
-            </Text>
-            {count != null ? <Text style={styles.count}>{count} مكان</Text> : null}
+            style={({ pressed }) => [styles.tile, pressed && styles.pressed]}>
+            {/* Round-3: ONE flat gradient tile — the icon sits directly on
+                the gradient. The old tinted tile with a pale frame read as a
+                broken nested white box on real phones; there is no inner
+                box here at all. */}
+            <LinearGradient
+              colors={[...cat.gradient]}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={styles.tileGradient}>
+              <FontAwesome5 name={cat.icon} size={30} color={colors.white} solid />
+              <Text style={styles.label} numberOfLines={2}>
+                {cat.title}
+              </Text>
+              {count != null ? <Text style={styles.count}>{count} مكان</Text> : null}
+            </LinearGradient>
           </Pressable>
         );
       })}
@@ -52,25 +57,20 @@ const styles = StyleSheet.create({
   },
   tile: {
     width: '31%',
-    backgroundColor: colors.surface,
     borderRadius: radius.card,
-    borderWidth: 1,
-    borderColor: colors.line,
-    paddingVertical: 16,
-    paddingHorizontal: 6,
-    alignItems: 'center',
+    overflow: 'hidden',
     marginBottom: 12,
     ...shadows.card,
   },
   pressed: { transform: [{ scale: 0.97 }] },
-  iconBox: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
+  tileGradient: {
+    flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 10,
+    paddingVertical: 16,
+    paddingHorizontal: 6,
+    gap: 6,
   },
-  label: { fontSize: 13, fontWeight: '800', color: colors.ink, textAlign: 'center' },
-  count: { fontSize: 11, fontWeight: '700', color: colors.muted, marginTop: 2, textAlign: 'center' },
+  label: { fontSize: 14, fontWeight: '800', color: colors.white, textAlign: 'center', lineHeight: 18 },
+  count: { fontSize: 11, fontWeight: '700', color: 'rgba(255,255,255,0.85)', textAlign: 'center' },
 });
