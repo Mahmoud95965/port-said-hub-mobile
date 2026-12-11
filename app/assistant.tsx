@@ -1,6 +1,12 @@
 // AI assistant — the website's AssistantChat as a full screen
 // (POST /api/assistant, src/lib/assistant.ts).
 //
+// Round-4: moved OUT of the tabs group into a Stack screen. As a
+// hidden tab (href: null) expo-router 58 made the route unreachable —
+// router.push('/assistant') bounced back to Home, so the floating
+// button only "refreshed" the home page. As a Stack screen the same
+// push opens it.
+//
 // Same behaviour as the website: concise replies from live DB data
 // only, per-user (the server reads the signed-in account from the
 // ps_session cookie — sign-in required), quick prompts, optional
@@ -11,7 +17,7 @@
 // Rate limits are enforced server-side (10/min per user) and the
 // server's own message is shown verbatim.
 
-import { useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -23,12 +29,14 @@ import {
   View,
 } from 'react-native';
 import { FontAwesome5 } from '@expo/vector-icons';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import * as Location from 'expo-location';
 import { colors } from '@/lib/theme';
 import { useAuth } from '@/lib/auth';
 import {
   askAssistant,
+  PRIMARY_PROMPTS,
+  SECONDARY_PROMPTS,
   type AssistantMapAction,
   type SuggestedPlace,
 } from '@/lib/assistant';
@@ -47,18 +55,6 @@ const WELCOME: ChatMessage = {
   role: 'bot',
   text: 'أهلاً بيك في Port Said Hub! 👋 أنا مساعدك البورسعيدي الذكي.\n\nجاهز لمساعدتك في:\n• اقتراح أفضل المطاعم والكافيهات والمعالم 🌊\n• تحديد موقعك بالـ GPS وحساب المسافة لأقرب الأماكن 📍\n• معلومات الخروجات والمواصلات ⭐\n\nاضغط على أي سؤال سريع بالأسفل أو اكتب استفسارك مباشرة 👇',
 };
-
-// Same quick prompts as the website's AssistantChat.
-const PRIMARY_PROMPTS = [
-  { label: 'خروجة لشخصين 500 ج.م', text: 'خطط لي خروجة لشخصين لمدة 5 ساعات بميزانية 500 جنيه تشمل كافيه ومطعم سمك' },
-  { label: 'أقرب سمك لموقعي', text: 'إيه أقرب مطعم سمك وسي فود لموقعي الحالي؟' },
-  { label: 'كافيهات ممشى القناة', text: 'رشح لي أحسن كافيهات على ممشى القناة لمشاهدة السفن في بورسعيد' },
-];
-const SECONDARY_PROMPTS = [
-  { label: 'فسحة وجبال الملح', text: 'عايز برنامج زيارة للمعدية وجبال الملح في بورفؤاد مع مكان حلويات' },
-  { label: 'مواصلات كليات الجامعة', text: 'إزاي أروح كليات جامعة بورسعيد بالمينى باص من السكن والمعدية؟' },
-  { label: 'كاساتا وحلويات سيلفر', text: 'إيه أشهر حلويات بورسعيد وفين ألاقي كاساتا سيلفر الأصلية؟' },
-];
 
 function mapActionLabel(action: AssistantMapAction): string {
   if (action.kind === 'focusPlace') return 'عرض المكان على الخريطة';
@@ -90,6 +86,8 @@ function nextMsgId(prefix: string): string {
 
 export default function AssistantScreen() {
   const { user, loading } = useAuth();
+  // Deep link from Home's "جرّب تسأل" chip: ?ask=<a real quick prompt>.
+  const { ask } = useLocalSearchParams<{ ask?: string }>();
   const [messages, setMessages] = useState<ChatMessage[]>([WELCOME]);
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
@@ -103,7 +101,10 @@ export default function AssistantScreen() {
     listRef.current?.scrollToEnd({ animated: true });
   };
 
-  const handleSend = async (rawText?: string) => {
+  // useCallback so the ?ask auto-send effect below doesn't re-run
+  // on every render (its deps include handleSend).
+  const handleSend = useCallback(
+    async (rawText?: string) => {
     const text = (rawText ?? input).trim();
     if (!text || sending) return;
     setInput('');
@@ -136,7 +137,9 @@ export default function AssistantScreen() {
         },
       ]);
     }
-  };
+    },
+    [input, sending, messages, userLocation],
+  );
 
   const handleReset = () => {
     setMessages([
@@ -147,6 +150,16 @@ export default function AssistantScreen() {
       },
     ]);
   };
+
+  // Auto-send the ?ask prompt once (Home chip). Guarded by a ref so
+  // the effect re-running on handleSend's new identity never resends.
+  const askedRef = useRef(false);
+  useEffect(() => {
+    if (typeof ask === 'string' && ask.trim() && user && !askedRef.current) {
+      askedRef.current = true;
+      void handleSend(ask);
+    }
+  }, [ask, user, handleSend]);
 
   const handleGetLocation = () => {
     setLocating(true);

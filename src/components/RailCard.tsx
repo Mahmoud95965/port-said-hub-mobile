@@ -13,9 +13,12 @@ interface Props {
 }
 
 /**
- * Vertical rail card (160 wide) for the Home rails: gradient thumb with a
+ * Vertical rail card (180 wide) for the Home rails: gradient thumb with a
  * big faint icon watermark, a floating white rating pill, name (2 lines),
  * area and review count — or the distance when it is a nearby place.
+ *
+ * Round-4: larger card (180 wide, 120 thumb) for the bold home; the
+ * rails snap-scroll (snapToInterval on the FlatList = card + gap).
  */
 export function RailCard({ place, onPress, distanceKm }: Props) {
   const cat = categoryByCode(place.cat);
@@ -27,7 +30,7 @@ export function RailCard({ place, onPress, distanceKm }: Props) {
       <LinearGradient colors={gradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.thumb}>
         <FontAwesome5
           name={cat?.icon ?? 'map-marker-alt'}
-          size={52}
+          size={56}
           color="rgba(255,255,255,0.5)"
           solid
         />
@@ -54,7 +57,7 @@ export function RailCard({ place, onPress, distanceKm }: Props) {
 
 const styles = StyleSheet.create({
   card: {
-    width: 160,
+    width: 180,
     backgroundColor: colors.surface,
     borderRadius: radius.card,
     borderWidth: 1,
@@ -65,7 +68,7 @@ const styles = StyleSheet.create({
   },
   pressed: { transform: [{ scale: 0.97 }] },
   thumb: {
-    height: 96,
+    height: 120,
     borderRadius: radius.thumb,
     alignItems: 'center',
     justifyContent: 'center',

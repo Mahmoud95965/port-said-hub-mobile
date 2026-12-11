@@ -15,8 +15,9 @@ import {
 } from 'react-native';
 import { FontAwesome5 } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
+import Constants from 'expo-constants';
 import { router } from 'expo-router';
-import { colors, radius } from '@/lib/theme';
+import { colors, radius, shadows } from '@/lib/theme';
 import { isAdminEmail } from '@/lib/admin';
 import {
   useAuth,
@@ -95,69 +96,91 @@ export default function AccountScreen() {
   }
 
   if (user) {
+    // Round-4 redesign: compact header + white profile card overlapping
+    // its bottom edge (the Talabat/Careem pattern) + a 2x2 info grid.
+    // The type is mapped through USER_TYPES so it never prints the raw
+    // English value ("النوع: student"). Points stay: their removal is
+    // a postponed decision, not this round's.
+    const typeLabel = user.type
+      ? (USER_TYPES.find((t) => t.value === user.type)?.label ?? user.type)
+      : null;
+    const infoCells: { label: string; value: string }[] = [];
+    if (user.phone) infoCells.push({ label: 'الهاتف', value: user.phone });
+    if (typeLabel) infoCells.push({ label: 'النوع', value: typeLabel });
+    if (user.gov) infoCells.push({ label: 'المحافظة', value: user.gov });
+    if (typeof user.points === 'number') {
+      infoCells.push({ label: 'النقاط', value: String(user.points) });
+    }
+    const appVersion = Constants.expoConfig?.version ?? '';
     return (
-      <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+      <ScrollView style={styles.container} contentContainerStyle={styles.profileContent}>
         <LinearGradient
           colors={[colors.navyDeep, colors.navy]}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
           style={styles.profileHeader}>
           <View style={styles.avatarRing}>
-            <FontAwesome5 name="user" size={34} color={colors.white} solid />
+            <FontAwesome5 name="user" size={30} color={colors.white} solid />
           </View>
           <Text style={styles.userNameWhite}>{user.name}</Text>
           {user.email ? <Text style={styles.userEmailWhite}>{user.email}</Text> : null}
         </LinearGradient>
-        <View style={styles.chipsRow}>
-          {user.phone ? (
-            <View style={styles.infoChip}>
-              <FontAwesome5 name="phone" size={11} color={colors.tealDark} solid />
-              <Text style={styles.infoChipText}>{user.phone}</Text>
+        <View style={styles.profileBody}>
+          <View style={styles.profileCard}>
+            <View style={styles.infoGrid}>
+              {infoCells.map((cell) => (
+                <View key={cell.label} style={styles.infoCell}>
+                  <Text style={styles.infoLabel}>{cell.label}</Text>
+                  <Text style={styles.infoValue} numberOfLines={1}>
+                    {cell.value}
+                  </Text>
+                </View>
+              ))}
             </View>
-          ) : null}
-          {user.type ? (
-            <View style={styles.infoChip}>
-              <Text style={styles.infoChipText}>النوع: {user.type}</Text>
-            </View>
-          ) : null}
-          {user.gov ? (
-            <View style={styles.infoChip}>
-              <Text style={styles.infoChipText}>المحافظة: {user.gov}</Text>
-            </View>
-          ) : null}
-          {typeof user.points === 'number' ? (
-            <View style={styles.infoChip}>
-              <Text style={styles.infoChipText}>النقاط: {user.points}</Text>
-            </View>
-          ) : null}
-        </View>
-        <Text style={styles.note}>
-          ده نفس حسابك على موقع بورسعيد هب — المطالبات بالعروض بتتسجل باسمه.
-        </Text>
+          </View>
+          <Text style={styles.note}>
+            ده نفس حسابك على موقع بورسعيد هب — المطالبات بالعروض بتتسجل باسمه.
+          </Text>
 
-        <View style={styles.linksSection}>
-          <Pressable style={styles.linkRow} onPress={() => router.push('/feedback')}>
-            <FontAwesome5 name="comment-dots" size={16} color={colors.teal} solid />
-            <Text style={styles.linkText}>شكاوى واقتراحات</Text>
-            <FontAwesome5 name="chevron-left" size={12} color={colors.muted} solid />
-          </Pressable>
-          {isAdminEmail(user.email) ? (
-            <Pressable style={styles.linkRow} onPress={() => router.push('/admin')}>
-              <FontAwesome5 name="shield-alt" size={16} color={colors.navy} solid />
-              <Text style={styles.linkText}>لوحة تحكم المسؤول</Text>
+          <Text style={styles.linksTitle}>الإعدادات</Text>
+          <View style={styles.linksSection}>
+            <Pressable style={styles.linkRow} onPress={() => router.push('/feedback')}>
+              <View style={[styles.linkIconCircle, { backgroundColor: colors.teal + '1A' }]}>
+                <FontAwesome5 name="comment-dots" size={15} color={colors.teal} solid />
+              </View>
+              <Text style={styles.linkText}>شكاوى واقتراحات</Text>
               <FontAwesome5 name="chevron-left" size={12} color={colors.muted} solid />
             </Pressable>
-          ) : null}
-          <Pressable style={styles.linkRow} onPress={() => router.push('/partners')}>
-            <FontAwesome5 name="store" size={16} color={colors.navy} solid />
-            <Text style={styles.linkText}>بوابة التجار</Text>
-            <FontAwesome5 name="chevron-left" size={12} color={colors.muted} solid />
+            {isAdminEmail(user.email) ? (
+              <Pressable style={styles.linkRow} onPress={() => router.push('/admin')}>
+                <View style={[styles.linkIconCircle, { backgroundColor: colors.navy + '14' }]}>
+                  <FontAwesome5 name="shield-alt" size={15} color={colors.navy} solid />
+                </View>
+                <Text style={styles.linkText}>لوحة تحكم المسؤول</Text>
+                <FontAwesome5 name="chevron-left" size={12} color={colors.muted} solid />
+              </Pressable>
+            ) : null}
+            <Pressable style={styles.linkRow} onPress={() => router.push('/partners')}>
+              <View style={[styles.linkIconCircle, { backgroundColor: colors.navy + '14' }]}>
+                <FontAwesome5 name="store" size={15} color={colors.navy} solid />
+              </View>
+              <Text style={styles.linkText}>بوابة التجار</Text>
+              <FontAwesome5 name="chevron-left" size={12} color={colors.muted} solid />
+            </Pressable>
+            <View style={[styles.linkRow, styles.linkRowLast]}>
+              <View style={[styles.linkIconCircle, { backgroundColor: colors.goldSoft }]}>
+                <FontAwesome5 name="info-circle" size={15} color={colors.navy} solid />
+              </View>
+              <Text style={styles.linkText}>عن التطبيق</Text>
+              <Text style={styles.versionText}>الإصدار {appVersion}</Text>
+            </View>
+          </View>
+
+          <View style={styles.spacer} />
+          <Pressable style={styles.signOutButton} onPress={() => void signOut()}>
+            <Text style={styles.signOutText}>تسجيل الخروج</Text>
           </Pressable>
         </View>
-
-        <Pressable style={styles.signOutButton} onPress={() => void signOut()}>
-          <Text style={styles.signOutText}>تسجيل الخروج</Text>
-        </Pressable>
       </ScrollView>
     );
   }
@@ -523,43 +546,47 @@ const styles = StyleSheet.create({
   },
   buttonDisabled: { opacity: 0.6 },
   submitText: { color: colors.white, fontSize: 16, fontWeight: '800' },
+  profileContent: { flexGrow: 1, paddingBottom: 20 },
   profileHeader: {
-    borderRadius: radius.card,
+    borderBottomLeftRadius: 24,
+    borderBottomRightRadius: 24,
     padding: 20,
+    paddingBottom: 48,
     alignItems: 'center',
   },
   avatarRing: {
-    width: 76,
-    height: 76,
-    borderRadius: 38,
+    width: 64,
+    height: 64,
+    borderRadius: 32,
     borderWidth: 3,
-    borderColor: colors.white,
+    borderColor: colors.gold,
     backgroundColor: 'rgba(255,255,255,0.2)',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  userNameWhite: { fontSize: 22, fontWeight: '900', color: colors.white, textAlign: 'center', marginTop: 10 },
-  userEmailWhite: { fontSize: 14, color: 'rgba(255,255,255,0.85)', textAlign: 'center', marginTop: 4 },
-  chipsRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8, marginTop: 12 },
-  infoChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
+  userNameWhite: { fontSize: 20, fontWeight: '900', color: colors.white, textAlign: 'center', marginTop: 10 },
+  userEmailWhite: { fontSize: 13, color: 'rgba(255,255,255,0.85)', textAlign: 'center', marginTop: 4 },
+  profileBody: { flex: 1, paddingHorizontal: 16 },
+  profileCard: {
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.line,
-    borderRadius: radius.pill,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
+    borderRadius: radius.card,
+    marginTop: -28,
+    padding: 16,
+    ...shadows.card,
   },
-  infoChipText: { fontSize: 13, fontWeight: '800', color: colors.ink },
-  note: { fontSize: 14, color: colors.ink, textAlign: 'center', lineHeight: 22, marginTop: 6 },
+  infoGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 14 },
+  infoCell: { width: '48%' },
+  infoLabel: { fontSize: 12, color: colors.muted, textAlign: 'right', marginBottom: 2 },
+  infoValue: { fontSize: 15, fontWeight: '800', color: colors.ink, textAlign: 'right' },
+  note: { fontSize: 14, color: colors.ink, textAlign: 'center', lineHeight: 22, marginTop: 14 },
+  linksTitle: { fontSize: 15, fontWeight: '900', color: colors.ink, textAlign: 'right', marginTop: 18, marginBottom: 8 },
   linksSection: {
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.line,
     borderRadius: 14,
-    marginTop: 14,
     overflow: 'hidden',
   },
   linkRow: {
@@ -571,7 +598,17 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: colors.line,
   },
+  linkRowLast: { borderBottomWidth: 0 },
+  linkIconCircle: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   linkText: { flex: 1, fontSize: 15, fontWeight: '800', color: colors.ink, textAlign: 'right' },
+  versionText: { fontSize: 12, fontWeight: '800', color: colors.muted },
+  spacer: { flex: 1, minHeight: 16 },
   signOutButton: {
     backgroundColor: colors.surface,
     borderWidth: 1.5,
@@ -579,7 +616,7 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     paddingVertical: 13,
     alignItems: 'center',
-    marginTop: 10,
+    marginTop: 16,
   },
   signOutText: { color: colors.danger, fontSize: 15, fontWeight: '800' },
 });

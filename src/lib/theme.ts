@@ -6,6 +6,8 @@
 // Round-2 design system (Dec 2026): one radius scale, one type scale,
 // one shadow scale, and a two-stop gradient per category (no photos).
 // Round-3 (Dec 2026): white paper, neutral borders, deeper gradients.
+// Round-4 (Dec 2026): feature shadow + navyBright hero stop for the
+// bold gradient-forward home (hero, featured +90 band, bento tiles).
 
 export const colors = {
   paper: '#FFFFFF', // white page background (was warm cream — looked washed out)
@@ -21,6 +23,7 @@ export const colors = {
   tealDark: '#0E5F8A',
   navy: '#0B3080',
   navyDeep: '#071E4A', // header / hero deep navy
+  navyBright: '#14418F', // hero third stop — brighter deep blue
   white: '#FFFFFF',
   danger: '#C9391F',
   dangerSoft: '#FDECEA', // light red tint for error boxes
@@ -62,6 +65,13 @@ export const shadows = {
     shadowOpacity: 0.14,
     shadowRadius: 18,
     elevation: 5,
+  },
+  feature: {
+    shadowColor: '#071E4A',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.2,
+    shadowRadius: 24,
+    elevation: 8,
   },
 } as const;
 
