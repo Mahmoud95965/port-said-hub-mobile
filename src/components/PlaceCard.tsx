@@ -36,8 +36,8 @@ export function PlaceCard({ place, onPress, hasOffer }: Props) {
         style={styles.thumb}>
         <FontAwesome5
           name={cat?.icon ?? 'map-marker-alt'}
-          size={30}
-          color="rgba(255,255,255,0.4)"
+          size={38}
+          color="rgba(255,255,255,0.55)"
           solid
         />
       </LinearGradient>

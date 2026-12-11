@@ -248,7 +248,7 @@ const styles = StyleSheet.create({
   },
   searchBoxFocused: { borderColor: colors.gold, borderWidth: 2 },
   search: { flex: 1, paddingVertical: 10, fontSize: 15, color: colors.ink },
-  chips: { paddingHorizontal: 16, paddingBottom: 4 },
+  chips: { paddingStart: 16, paddingEnd: 16, paddingBottom: 4 },
   chip: {
     flexDirection: 'row',
     alignItems: 'center',
