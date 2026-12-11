@@ -1,8 +1,8 @@
 # Builds the Port Said Hub Android APK in the cloud (GitHub Actions),
 # so no local Gradle build is needed on the Muse VM.
 # Trigger: Actions tab -> "Build Android APK" -> Run workflow,
-# or push a tag like v1.1.2.
-# Output: port-said-hub-v1.1.2.apk as a downloadable artifact (kept 30 days).
+# or push a tag like v1.1.3.
+# Output: port-said-hub-v1.1.3.apk as a downloadable artifact (kept 30 days).
 # Signing: same approach as v1.0.0 — the release build uses the debug
 # signing config, so the APK is debug-signed like v1.0.0.
 # One-time setup (Mahmoud, in the repo on GitHub):
@@ -12,7 +12,7 @@
 #   The anon key is public by design (it already ships inside the APK).
 # Note: the cloud build signs with a fresh debug key, different from the
 # key that signed v1.0.0 on the VM. If v1.0.0 is already installed on the
-# phone, uninstall it first, then install v1.1.2.
+# phone, uninstall it first, then install v1.1.3.
 # Note: no separate Android SDK setup step — the ubuntu-latest runner
 # already ships the Android SDK (ANDROID_HOME is preconfigured).
 # Note: app.json points at assets/images/*.png, but the repo carries no
@@ -90,11 +90,11 @@ jobs:
           EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_ANON_KEY }}
 
       - name: Rename APK
-        run: cp android/app/build/outputs/apk/release/app-release.apk port-said-hub-v1.1.2.apk
+        run: cp android/app/build/outputs/apk/release/app-release.apk port-said-hub-v1.1.3.apk
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: port-said-hub-v1.1.2
-          path: port-said-hub-v1.1.2.apk
+          name: port-said-hub-v1.1.3
+          path: port-said-hub-v1.1.3.apk
           retention-days: 30
