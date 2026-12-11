@@ -1,46 +1,85 @@
-// Live offers — same public endpoint the website's OffersView uses
-// (GET /api/offers). The list itself needs no sign-in; claiming an
-// offer does (the claim endpoint requires the signed-in account).
+// Offers — redesign (redesign-v2). Behaviour preserved from main @ efa3ca7:
+// live offers only, from GET /api/offers via fetchOffers (the list needs no
+// sign-in; claiming does). Scan button opens /scan, featured = first live
+// offer, tiers listed verbatim, claim button opens the offer detail.
+// No offer data is invented: discount, tiers, merchant and cooldown all
+// come from the API response.
+//
+// Expiry honesty: the Offer type carries NO expiry/validity field and the
+// API returns live offers only, so every offer in this list is active by
+// construction. isOfferExpired() below honours `ends_at` / `is_active` IF
+// the backend ever returns them — it never invents a date.
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import type { JSX } from 'react';
 import {
   Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from 'react-native';
 import { useRouter } from 'expo-router';
-import { FontAwesome5 } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { SkeletonBlock } from '@/components/Skeleton';
-import { colors, radius, shadows } from '@/lib/theme';
+import { Clock, QrCode, Search } from 'lucide-react-native';
+import { colors, fonts, radii, spacing } from '@/lib/theme';
 import { formatCooldownArabic } from '@/lib/site';
 import { fetchOffers, type Offer } from '@/lib/offers';
 import { useAuth } from '@/lib/auth';
+import { OfferCard } from '@/components/OfferCard';
+import { EmptyState } from '@/components/EmptyState';
+import { ErrorState } from '@/components/ErrorState';
+import { LoadingState } from '@/components/LoadingState';
+import { SectionHeader } from '@/components/SectionHeader';
 
-const STEPS = [
+const STEPS: string[] = [
   'سجّل دخولك بنفس حسابك على موقع بورسعيد هب',
   'امسح QR في المحل',
   'استمتع بالخصم — الزيارات بتتحسب تلقائياً',
 ];
 
-export default function OffersScreen() {
+type OfferFilter = 'all' | 'active' | 'expired';
+
+/** Defensive only: honours real validity fields if the API ever sends
+ *  them. With the current API shape this always returns false — expired
+ *  offers simply never reach this list. */
+type OfferWithValidity = Offer & { ends_at?: string | null; is_active?: boolean | null };
+
+function isOfferExpired(offer: Offer): boolean {
+  const o: OfferWithValidity = offer;
+  if (o.is_active === false) return true;
+  if (typeof o.ends_at === 'string' && o.ends_at) {
+    const end: number = Date.parse(o.ends_at);
+    if (!Number.isNaN(end) && end < Date.now()) return true;
+  }
+  return false;
+}
+
+const FILTERS: { value: OfferFilter; label: string }[] = [
+  { value: 'all', label: 'الكل' },
+  { value: 'active', label: 'نشطة' },
+  { value: 'expired', label: 'منتهية' },
+];
+
+export default function OffersScreen(): JSX.Element {
   const router = useRouter();
   const { user } = useAuth();
   // null = not loaded yet; loading is derived at render time so the
   // initial fetch can run from an effect without a synchronous setState
   // in it (react-hooks/set-state-in-effect).
   const [offers, setOffers] = useState<Offer[] | null>(null);
-  const [refreshing, setRefreshing] = useState(false);
+  const [refreshing, setRefreshing] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
+  const [query, setQuery] = useState<string>('');
+  const [filter, setFilter] = useState<OfferFilter>('all');
 
   // All setState calls happen in promise continuations (after the first
   // await) — never synchronously, so an effect may call this.
-  const load = useCallback(async () => {
+  const load = useCallback(async (): Promise<void> => {
     try {
-      const data = await fetchOffers();
+      const data: Offer[] = await fetchOffers();
       setOffers(data);
       setError(null);
     } catch (e) {
@@ -48,7 +87,7 @@ export default function OffersScreen() {
     }
   }, []);
 
-  const handleRefresh = useCallback(() => {
+  const handleRefresh = useCallback((): void => {
     setRefreshing(true);
     void load().finally(() => setRefreshing(false));
   }, [load]);
@@ -58,13 +97,13 @@ export default function OffersScreen() {
   useEffect(() => {
     let cancelled = false;
     fetchOffers()
-      .then((data) => {
+      .then((data: Offer[]) => {
         if (!cancelled) {
           setOffers(data);
           setError(null);
         }
       })
-      .catch((e) => {
+      .catch((e: unknown) => {
         if (!cancelled) setError(e instanceof Error ? e.message : 'تعذر تحميل العروض');
       });
     return () => {
@@ -72,53 +111,44 @@ export default function OffersScreen() {
     };
   }, []);
 
-  const renderOffer = ({ item }: { item: Offer }) => (
-    <Pressable
-      style={({ pressed }) => [styles.card, pressed && styles.pressed]}
-      onPress={() => router.push(`/offer/${item.id}`)}>
-      <View style={styles.cardTop}>
-        <View style={styles.discountBadge}>
-          <Text style={styles.discountText}>خصم {item.discount_percent}%</Text>
-        </View>
-        <View style={styles.merchantBox}>
-          <FontAwesome5 name="store" size={13} color={colors.navy} solid />
-          <Text style={styles.merchant}>{item.merchant_name}</Text>
-        </View>
-      </View>
-      <Text style={styles.title}>{item.title_ar}</Text>
-      {item.description_ar ? (
-        <Text style={styles.description} numberOfLines={2}>
-          {item.description_ar}
-        </Text>
-      ) : null}
-      <View style={styles.meta}>
-        <Text style={styles.metaText}>
-          {item.tiers.length > 0 ? `${item.tiers.length} شرائح زيارات` : 'عرض مباشر'}
-        </Text>
-        {item.claim_cooldown_hours > 0 ? (
-          <Text style={styles.metaText}> · {formatCooldownArabic(item.claim_cooldown_hours)}</Text>
-        ) : null}
-      </View>
-    </Pressable>
-  );
-
-  const featured = offers && offers.length > 0 ? offers[0] : null;
-  const rest = offers && offers.length > 1 ? offers.slice(1) : [];
+  const featured: Offer | null =
+    offers && offers.length > 0 ? (offers.find((o: Offer) => !isOfferExpired(o)) ?? null) : null;
   // Headline discount = the best tier (honest "up to": the exact tier
   // discounts are listed right below). Falls back to the offer's own
   // discount when it has no tiers.
-  const featuredMax =
+  const featuredMax: number =
     featured && featured.tiers.length > 0
       ? Math.max(...featured.tiers.map((t) => t.discount))
       : (featured?.discount_percent ?? 0);
+
+  const visibleOffers: Offer[] = useMemo(() => {
+    if (!offers) return [];
+    const q: string = query.trim();
+    return offers.filter((o: Offer) => {
+      const expired: boolean = isOfferExpired(o);
+      if (filter === 'active' && expired) return false;
+      if (filter === 'expired' && !expired) return false;
+      if (!q) return true;
+      const haystack: string = `${o.merchant_name} ${o.title_ar} ${o.description_ar ?? ''}`;
+      return haystack.includes(q);
+    });
+  }, [offers, query, filter]);
+
+  const showFeatured: boolean = query.trim() === '' && filter !== 'expired' && featured !== null;
+  const rest: Offer[] = showFeatured
+    ? visibleOffers.filter((o: Offer) => o.id !== featured!.id)
+    : visibleOffers;
 
   return (
     <ScrollView
       style={styles.container}
       contentContainerStyle={styles.content}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} />}>
+      <Text style={styles.title}>العروض والخصومات</Text>
+      <Text style={styles.subtitle}>عروض حقيقية من محلات بورسعيد — المطالبة من حسابك.</Text>
+
       <Pressable style={styles.scanButton} onPress={() => router.push('/scan')}>
-        <FontAwesome5 name="qrcode" size={18} color={colors.white} solid />
+        <QrCode size={20} color={colors.surface} />
         <Text style={styles.scanButtonText}>مسح QR من المحل</Text>
       </Pressable>
 
@@ -130,30 +160,58 @@ export default function OffersScreen() {
         </Pressable>
       ) : null}
 
-      {offers === null && error === null ? (
-        <View style={styles.loadingBox}>
-          <SkeletonBlock style={styles.loadingHero} />
-          <SkeletonBlock style={styles.loadingLine} />
-          <SkeletonBlock style={[styles.loadingLine, styles.loadingLineShort]} />
-        </View>
-      ) : error ? (
-        <View style={styles.center}>
-          <Text style={styles.error}>{error}</Text>
-          <Pressable style={styles.retryButton} onPress={() => void load()}>
-            <Text style={styles.retryText}>إعادة المحاولة</Text>
+      <View style={styles.searchWrap}>
+        <Search size={16} color={colors.textSecondary} />
+        <TextInput
+          style={styles.searchInput}
+          value={query}
+          onChangeText={setQuery}
+          placeholder="دوّر على عرض أو محل..."
+          placeholderTextColor={colors.textSecondary}
+          textAlign="right"
+          returnKeyType="search"
+        />
+      </View>
+
+      <View style={styles.filtersRow}>
+        {FILTERS.map((f) => (
+          <Pressable
+            key={f.value}
+            style={[styles.filterChip, filter === f.value && styles.filterChipActive]}
+            onPress={() => setFilter(f.value)}>
+            <Text style={[styles.filterText, filter === f.value && styles.filterTextActive]}>
+              {f.label}
+            </Text>
           </Pressable>
-        </View>
+        ))}
+      </View>
+
+      {offers === null && error === null ? (
+        <LoadingState />
+      ) : error ? (
+        <ErrorState title="حصل خطأ" subtitle={error} onRetry={() => void load()} />
       ) : offers === null || offers.length === 0 ? (
-        <View style={styles.center}>
-          <FontAwesome5 name="percent" size={40} color={colors.gold} solid />
-          <Text style={styles.empty}>مفيش عروض نشطة دلوقتي — تابعنا، العروض الجديدة بتنزل هنا.</Text>
-        </View>
+        <EmptyState
+          icon="Percent"
+          title="مفيش عروض نشطة دلوقتي"
+          subtitle="تابعنا، العروض الجديدة بتنزل هنا."
+        />
+      ) : visibleOffers.length === 0 ? (
+        <EmptyState
+          icon="Percent"
+          title={filter === 'expired' ? 'مفيش عروض منتهية معروضة' : 'مفيش عروض مطابقة'}
+          subtitle={
+            filter === 'expired'
+              ? 'العروض المنتهية بتتشال من القايمة تلقائياً — اللي شايفه هنا عروض نشطة بس.'
+              : 'جرّب كلمة بحث تانية أو غيّر الفلتر.'
+          }
+        />
       ) : (
         <>
-          {featured ? (
+          {showFeatured && featured ? (
             <View style={styles.featured}>
               <LinearGradient
-                colors={[colors.gold, colors.navyDeep]}
+                colors={[colors.primary, colors.primaryDeep]}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 1 }}
                 style={styles.featuredHeader}>
@@ -164,9 +222,12 @@ export default function OffersScreen() {
                 <Text style={styles.featuredTitle}>{featured.title_ar}</Text>
                 <Text style={styles.featuredBig}>حتى {featuredMax}%</Text>
                 {featured.claim_cooldown_hours > 0 ? (
-                  <Text style={styles.featuredCooldown}>
-                    {formatCooldownArabic(featured.claim_cooldown_hours)} بين كل مطالبة والتانية
-                  </Text>
+                  <View style={styles.featuredCooldownRow}>
+                    <Clock size={13} color="rgba(255,255,255,0.85)" />
+                    <Text style={styles.featuredCooldown}>
+                      {formatCooldownArabic(featured.claim_cooldown_hours)} بين كل مطالبة والتانية
+                    </Text>
+                  </View>
                 ) : null}
               </LinearGradient>
               <View style={styles.featuredBody}>
@@ -174,7 +235,7 @@ export default function OffersScreen() {
                   featured.tiers.map((tier, i) => (
                     <View key={`${tier.label}-${i}`} style={styles.tierRow}>
                       <Text style={styles.tierNum}>{i + 1}</Text>
-                      {/* Round-3: no numberOfLines — the full tier text wraps
+                      {/* No numberOfLines — the full tier text wraps
                           instead of truncating with "..." (tier 3 was cut). */}
                       <Text style={styles.tierText}>
                         {tier.label} — خصم {tier.discount}%
@@ -206,11 +267,29 @@ export default function OffersScreen() {
           </View>
 
           {rest.length > 0 ? (
-            <View style={styles.list}>
-              {rest.map((o) => (
-                <View key={o.id}>{renderOffer({ item: o })}</View>
-              ))}
-            </View>
+            <>
+              <SectionHeader title="كل العروض" count={rest.length} />
+              <View style={styles.list}>
+                {rest.map((o: Offer) =>
+                  isOfferExpired(o) ? (
+                    <View key={o.id} style={styles.expiredWrap}>
+                      <View style={styles.expiredBadge}>
+                        <Text style={styles.expiredBadgeText}>منتهي</Text>
+                      </View>
+                      <View style={styles.expiredCard}>
+                        <OfferCard offer={o} onPress={() => router.push(`/offer/${o.id}`)} />
+                      </View>
+                    </View>
+                  ) : (
+                    <OfferCard
+                      key={o.id}
+                      offer={o}
+                      onPress={() => router.push(`/offer/${o.id}`)}
+                    />
+                  ),
+                )}
+              </View>
+            </>
           ) : null}
         </>
       )}
@@ -219,123 +298,175 @@ export default function OffersScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.paper },
-  content: { padding: 16, paddingBottom: 32 },
+  container: { flex: 1, backgroundColor: colors.background },
+  content: { padding: spacing.lg, paddingBottom: spacing.xxxl },
+  title: {
+    fontSize: 24,
+    fontFamily: fonts.extraBold,
+    color: colors.text,
+    textAlign: 'right',
+  },
+  subtitle: {
+    fontSize: 14,
+    fontFamily: fonts.regular,
+    color: colors.textSecondary,
+    lineHeight: 22,
+    textAlign: 'right',
+    marginTop: spacing.xs,
+    marginBottom: spacing.md,
+  },
   scanButton: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 10,
-    backgroundColor: colors.navy,
-    borderRadius: radius.thumb,
+    gap: spacing.sm,
+    backgroundColor: colors.primary,
+    borderRadius: radii.md,
     paddingVertical: 15,
-    marginBottom: 12,
-    ...shadows.raised,
+    marginBottom: spacing.md,
   },
-  scanButtonText: { color: colors.white, fontSize: 16, fontWeight: '800' },
+  scanButtonText: { color: colors.surface, fontSize: 16, fontFamily: fonts.bold },
   signInHint: {
-    backgroundColor: colors.gold + '33',
+    backgroundColor: '#EFF6FF',
     borderWidth: 1,
-    borderColor: colors.gold,
-    borderRadius: radius.small,
-    padding: 12,
-    marginBottom: 12,
+    borderColor: colors.accent,
+    borderRadius: radii.md,
+    padding: spacing.md,
+    marginBottom: spacing.md,
   },
-  signInHintText: { color: colors.navyDeep, fontSize: 13, fontWeight: '700', textAlign: 'center' },
-  loadingBox: { gap: 12, marginTop: 8 },
-  loadingHero: { height: 200, borderRadius: radius.card },
-  loadingLine: { height: 16, borderRadius: 8 },
-  loadingLineShort: { width: '60%' },
-  list: { paddingBottom: 8, gap: 12 },
-  card: {
+  signInHintText: {
+    color: colors.primaryDeep,
+    fontSize: 13,
+    fontFamily: fonts.bold,
+    textAlign: 'center',
+    lineHeight: 20,
+  },
+  searchWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
     backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: colors.line,
-    borderRadius: radius.card,
-    padding: 16,
-    ...shadows.card,
+    borderColor: colors.border,
+    borderRadius: radii.md,
+    paddingHorizontal: 14,
+    paddingVertical: 4,
+    marginBottom: spacing.md,
   },
-  pressed: { transform: [{ scale: 0.97 }] },
-  cardTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  discountBadge: { backgroundColor: colors.gold, borderRadius: radius.pill, paddingHorizontal: 12, paddingVertical: 5 },
-  discountText: { color: colors.navyDeep, fontSize: 13, fontWeight: '900' },
-  merchantBox: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  merchant: { fontSize: 14, fontWeight: '800', color: colors.navy },
-  title: { fontSize: 17, fontWeight: '900', color: colors.ink, marginTop: 10, textAlign: 'right' },
-  description: { fontSize: 14, color: colors.muted, lineHeight: 22, marginTop: 6, textAlign: 'right' },
-  meta: { flexDirection: 'row', marginTop: 10 },
-  metaText: { fontSize: 13, fontWeight: '700', color: colors.teal },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, padding: 24 },
-  error: { color: colors.danger, fontSize: 15, textAlign: 'center' },
-  empty: { color: colors.muted, fontSize: 15, textAlign: 'center', lineHeight: 24 },
-  retryButton: { backgroundColor: colors.navy, borderRadius: radius.small, paddingHorizontal: 20, paddingVertical: 10 },
-  retryText: { color: colors.white, fontWeight: '800' },
-  featured: {
-    backgroundColor: colors.surface,
+  searchInput: { flex: 1, paddingVertical: 10, fontSize: 15, fontFamily: fonts.regular, color: colors.text },
+  filtersRow: { flexDirection: 'row', gap: spacing.sm, marginBottom: spacing.md },
+  filterChip: {
     borderWidth: 1,
-    borderColor: colors.line,
-    borderRadius: radius.card,
-    overflow: 'hidden',
-    marginBottom: 12,
-    ...shadows.raised,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+    borderRadius: radii.pill,
+    paddingHorizontal: 16,
+    paddingVertical: 9,
   },
-  featuredHeader: { padding: 18, borderTopLeftRadius: radius.card, borderTopRightRadius: radius.card },
-  featuredBadge: {
-    alignSelf: 'flex-start',
-    backgroundColor: colors.white,
-    borderRadius: radius.pill,
+  filterChipActive: { backgroundColor: colors.primary, borderColor: colors.primary },
+  filterText: { fontSize: 14, fontFamily: fonts.bold, color: colors.text },
+  filterTextActive: { color: colors.surface },
+  list: { gap: spacing.md },
+  expiredWrap: { position: 'relative' },
+  expiredCard: { opacity: 0.55 },
+  expiredBadge: {
+    position: 'absolute',
+    top: 10,
+    start: 10,
+    zIndex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: colors.textSecondary,
+    borderRadius: radii.pill,
     paddingHorizontal: 10,
     paddingVertical: 4,
   },
-  featuredBadgeText: { fontSize: 12, fontWeight: '900', color: colors.navyDeep },
-  featuredMerchant: { fontSize: 15, fontWeight: '800', color: colors.goldLight, marginTop: 12, textAlign: 'right' },
-  featuredTitle: { fontSize: 20, fontWeight: '900', color: colors.white, marginTop: 4, textAlign: 'right', lineHeight: 28 },
-  featuredBig: { fontSize: 44, fontWeight: '900', color: colors.white, marginTop: 8, textAlign: 'right' },
-  featuredCooldown: { fontSize: 12, color: 'rgba(255,255,255,0.85)', marginTop: 4, textAlign: 'right' },
-  featuredBody: { padding: 16, gap: 10 },
+  expiredBadgeText: { fontSize: 12, fontFamily: fonts.bold, color: colors.surface },
+  featured: {
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radii.lg,
+    overflow: 'hidden',
+    marginBottom: spacing.md,
+  },
+  featuredHeader: { padding: spacing.lg },
+  featuredBadge: {
+    alignSelf: 'flex-start',
+    backgroundColor: colors.surface,
+    borderRadius: radii.pill,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  featuredBadgeText: { fontSize: 12, fontFamily: fonts.bold, color: colors.primaryDeep },
+  featuredMerchant: {
+    fontSize: 15,
+    fontFamily: fonts.bold,
+    color: 'rgba(255,255,255,0.85)',
+    marginTop: spacing.md,
+    textAlign: 'right',
+  },
+  featuredTitle: {
+    fontSize: 20,
+    fontFamily: fonts.extraBold,
+    color: colors.surface,
+    marginTop: spacing.xs,
+    textAlign: 'right',
+    lineHeight: 28,
+  },
+  featuredBig: {
+    fontSize: 44,
+    fontFamily: fonts.extraBold,
+    color: colors.surface,
+    marginTop: spacing.sm,
+    textAlign: 'right',
+  },
+  featuredCooldownRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: spacing.xs },
+  featuredCooldown: { fontSize: 12, fontFamily: fonts.regular, color: 'rgba(255,255,255,0.85)' },
+  featuredBody: { padding: spacing.lg, gap: 10 },
   tierRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
   tierNum: {
     width: 24,
     height: 24,
     borderRadius: 12,
-    backgroundColor: colors.navy,
-    color: colors.white,
+    backgroundColor: colors.primary,
+    color: colors.surface,
     fontSize: 13,
-    fontWeight: '800',
+    fontFamily: fonts.bold,
     textAlign: 'center',
     lineHeight: 24,
   },
-  tierText: { flex: 1, fontSize: 14, color: colors.ink, lineHeight: 22, textAlign: 'right' },
+  tierText: { flex: 1, fontSize: 14, fontFamily: fonts.regular, color: colors.text, lineHeight: 22, textAlign: 'right' },
   claimButton: {
-    backgroundColor: colors.teal,
-    borderRadius: radius.thumb,
+    backgroundColor: colors.primary,
+    borderRadius: radii.md,
     paddingVertical: 14,
     alignItems: 'center',
     marginTop: 6,
   },
-  claimText: { color: colors.white, fontSize: 16, fontWeight: '800' },
+  claimText: { color: colors.surface, fontSize: 16, fontFamily: fonts.bold },
   stepsCard: {
     backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: colors.line,
-    borderRadius: radius.card,
-    padding: 16,
+    borderColor: colors.border,
+    borderRadius: radii.lg,
+    padding: spacing.lg,
     gap: 10,
-    marginBottom: 12,
-    ...shadows.card,
+    marginBottom: spacing.md,
   },
-  stepsTitle: { fontSize: 16, fontWeight: '800', color: colors.ink, textAlign: 'right', marginBottom: 2 },
+  stepsTitle: { fontSize: 16, fontFamily: fonts.extraBold, color: colors.text, textAlign: 'right', marginBottom: 2 },
   stepRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   stepNum: {
     width: 24,
     height: 24,
     borderRadius: 12,
-    backgroundColor: colors.goldSoft,
-    color: colors.navyDeep,
+    backgroundColor: '#DBEAFE',
+    color: colors.primaryDeep,
     fontSize: 13,
-    fontWeight: '800',
+    fontFamily: fonts.bold,
     textAlign: 'center',
     lineHeight: 24,
   },
-  stepText: { flex: 1, fontSize: 14, color: colors.ink, textAlign: 'right', lineHeight: 20 },
+  stepText: { flex: 1, fontSize: 14, fontFamily: fonts.regular, color: colors.text, textAlign: 'right', lineHeight: 20 },
 });

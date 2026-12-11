@@ -8,6 +8,14 @@
 // Round-3 (Dec 2026): white paper, neutral borders, deeper gradients.
 // Round-4 (Dec 2026): feature shadow + navyBright hero stop for the
 // bold gradient-forward home (hero, featured +90 band, bento tiles).
+//
+// Redesign v2 — foundation (Dec 2026): the blue system below (primary /
+// background / text / radii / spacing / fonts / textStyles) is the new
+// shared system for redesigned screens. EVERYTHING above this comment is
+// untouched legacy: untouched screens (admin, scan, partners, feedback,
+// place/offer details) keep importing the legacy tokens exactly as before.
+// One deliberate unification: legacy `danger` was #C9391F (a red); it is
+// now the v2 danger #DC2626 — same meaning, one red for the whole app.
 
 export const colors = {
   paper: '#FFFFFF', // white page background (was warm cream — looked washed out)
@@ -25,10 +33,20 @@ export const colors = {
   navyDeep: '#071E4A', // header / hero deep navy
   navyBright: '#14418F', // hero third stop — brighter deep blue
   white: '#FFFFFF',
-  danger: '#C9391F',
+  danger: '#DC2626', // v2 red (was legacy #C9391F — same meaning, unified)
   dangerSoft: '#FDECEA', // light red tint for error boxes
   star: '#F5A623',
   skeleton: '#E9EDF1', // skeleton loading blocks
+  // ---- Redesign v2 blue system (new screens use these) ----
+  primary: '#2563EB',
+  primaryDeep: '#1747B8',
+  accent: '#60A5FA',
+  background: '#F8FAFC',
+  text: '#111827',
+  textSecondary: '#64748B',
+  border: '#E5E7EB',
+  success: '#16A34A',
+  warning: '#F59E0B',
 } as const;
 
 /** Unified corner radii — one scale for the whole app. */
@@ -40,6 +58,27 @@ export const radius = {
   pill: 999, // chips and pills
 } as const;
 
+/** Redesign v2 radii — finer scale for new screens. */
+export const radii = {
+  xs: 8,
+  sm: 12,
+  md: 16,
+  lg: 20,
+  xl: 24,
+  pill: 999,
+} as const;
+
+/** Redesign v2 spacing scale. */
+export const spacing = {
+  xs: 4,
+  sm: 8,
+  md: 12,
+  lg: 16,
+  xl: 20,
+  xxl: 24,
+  xxxl: 32,
+} as const;
+
 /** Unified type scale — system font, no custom font (Mahmoud's decision). */
 export const type = {
   hero: 28,
@@ -48,6 +87,31 @@ export const type = {
   placeName: 16,
   body: 14,
   caption: 12,
+} as const;
+
+/**
+ * Redesign v2 fonts — loaded in app/_layout.tsx with expo-font.
+ * Arabic UI text uses Tajawal; display headings use IBM Plex Sans Arabic
+ * (700 only — the package has no 800 weight); Latin/digits use Inter.
+ * NOTE: this supersedes the old "system font only" decision for the
+ * redesigned screens only; untouched screens keep `type` + system font.
+ */
+export const fonts = {
+  regular: 'Tajawal_400Regular',
+  medium: 'Tajawal_500Medium',
+  bold: 'Tajawal_700Bold',
+  extraBold: 'Tajawal_800ExtraBold',
+  display: 'IBMPlexSansArabic_700Bold',
+  latin: 'Inter_400Regular',
+  latinBold: 'Inter_700Bold',
+} as const;
+
+/** Redesign v2 text styles — one place for the common sizes. */
+export const textStyles = {
+  title: { fontSize: 22, fontFamily: fonts.extraBold },
+  subtitle: { fontSize: 16, fontFamily: fonts.bold },
+  body: { fontSize: 15, fontFamily: fonts.regular },
+  caption: { fontSize: 13, fontFamily: fonts.regular, color: colors.textSecondary },
 } as const;
 
 /** Shared card elevation — one soft navy shadow on iOS, elevation on Android. */

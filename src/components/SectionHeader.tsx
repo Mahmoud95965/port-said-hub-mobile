@@ -1,5 +1,10 @@
+// One section header for the whole app: gold start bar, 20/extraBold
+// title, optional count and "عرض الكل" action.
+// (Rewrite of the existing SectionHeader — same props interface, now on
+// the redesign v2 tokens.)
+
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { colors } from '../lib/theme';
+import { colors, fonts } from '@/lib/theme';
 
 interface Props {
   title: string;
@@ -9,11 +14,6 @@ interface Props {
   onSeeAll?: () => void;
 }
 
-/**
- * One section header for the whole app: gold start bar (same as the
- * transport screen), 22/900 title (round-4 bold home), optional count
- * and "عرض الكل" link.
- */
 export function SectionHeader({ title, count, onSeeAll }: Props) {
   return (
     <View style={styles.row}>
@@ -22,7 +22,7 @@ export function SectionHeader({ title, count, onSeeAll }: Props) {
         {count != null ? <Text style={styles.count}> · {count}</Text> : null}
       </Text>
       {onSeeAll ? (
-        <Pressable onPress={onSeeAll} hitSlop={8}>
+        <Pressable onPress={onSeeAll} hitSlop={8} style={styles.seeAllButton}>
           <Text style={styles.seeAll}>عرض الكل ←</Text>
         </Pressable>
       ) : null}
@@ -43,11 +43,12 @@ const styles = StyleSheet.create({
   },
   title: {
     flex: 1,
-    fontSize: 22,
-    fontWeight: '900',
-    color: colors.ink,
+    fontSize: 20,
+    fontFamily: fonts.extraBold,
+    color: colors.text,
     textAlign: 'right',
   },
-  count: { fontSize: 14, fontWeight: '800', color: colors.muted },
-  seeAll: { fontSize: 13, fontWeight: '800', color: colors.tealDark },
+  count: { fontSize: 14, fontFamily: fonts.extraBold, color: colors.textSecondary },
+  seeAllButton: { minHeight: 44, justifyContent: 'center' },
+  seeAll: { fontSize: 13, fontFamily: fonts.extraBold, color: colors.primaryDeep },
 });

@@ -41,7 +41,7 @@ export default function ClaimResultCard({ outcome }: { outcome: Extract<ClaimOut
         <Text style={styles.line}>دي زيارتك رقم {claim.visit_number} للعرض ده.</Text>
       ) : null}
       {claim.customer_name ? (
-        <Text style={styles.line}>اتسجلت باسم حسابك: {claim.customer_name} — التاجر بيشوف الاسم بس.</Text>
+        <Text style={styles.line}>اتسجلت باسم حسابك: {claim.customer_name} — التاجر بيشوف الاسم والإيميل.</Text>
       ) : null}
       {claim.photo_tier ? (
         <Text style={styles.photoTier}>

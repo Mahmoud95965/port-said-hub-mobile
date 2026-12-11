@@ -1,4 +1,15 @@
+// Place detail — redesign (redesign-v2). Behaviour preserved from main
+// @ efa3ca7: fetchPlaceById, live-offer lookup (fetchOffers matched by
+// place_id), similar places (same category, top-rated, max 5), nearest
+// microbus stop (offline fallback network), call + directions actions.
+// Only real fields render: name, category, area, address, hours, phone,
+// description, real Google rating + review count, real offers.
+// No favorite toggle and no user-rating submission exist in the current
+// code (no backend for either), so none was added — the rating shown is
+// the place's real Google rating, display only.
+
 import { useEffect, useMemo, useState } from 'react';
+import type { JSX } from 'react';
 import {
   FlatList,
   Linking,
@@ -9,34 +20,43 @@ import {
   View,
 } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import { FontAwesome5 } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
+import {
+  Bus,
+  Clock,
+  MapPin,
+  Navigation,
+  Percent,
+  Phone,
+  Star,
+} from 'lucide-react-native';
 import { RailCard } from '@/components/RailCard';
 import { SectionHeader } from '@/components/SectionHeader';
-import { SkeletonBlock } from '@/components/Skeleton';
+import { LoadingState } from '@/components/LoadingState';
+import { ErrorState } from '@/components/ErrorState';
 import { fetchPlaceById, fetchPlaces, sortPlaces } from '@/lib/places';
 import { fetchOffers, type Offer } from '@/lib/offers';
-import { categoryByCode, colors, radius, shadows } from '@/lib/theme';
+import { categoryByCode, colors, fonts, radii, spacing } from '@/lib/theme';
 import { fallbackNetwork, formatDistanceKm, nearestStop } from '@/lib/transit';
 import type { Place } from '@/lib/types';
 
-export default function PlaceDetailScreen() {
+export default function PlaceDetailScreen(): JSX.Element {
   const { id } = useLocalSearchParams<{ id: string }>();
   const [place, setPlace] = useState<Place | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [offer, setOffer] = useState<Offer | null>(null);
   const [similar, setSimilar] = useState<Place[]>([]);
-  const [descExpanded, setDescExpanded] = useState(false);
+  const [descExpanded, setDescExpanded] = useState<boolean>(false);
 
   useEffect(() => {
     if (!id) return;
     fetchPlaceById(id)
-      .then((data) => {
+      .then((data: Place | null) => {
         setPlace(data);
         if (!data) setError('المكان غير موجود');
       })
-      .catch((e) => setError(e instanceof Error ? e.message : 'تعذر تحميل المكان'))
+      .catch((e: unknown) => setError(e instanceof Error ? e.message : 'تعذر تحميل المكان'))
       .finally(() => setLoading(false));
   }, [id]);
 
@@ -46,8 +66,8 @@ export default function PlaceDetailScreen() {
     if (!place) return;
     let cancelled = false;
     fetchOffers()
-      .then((offers) => {
-        if (!cancelled) setOffer(offers.find((o) => o.place_id === place.id) ?? null);
+      .then((offers: Offer[]) => {
+        if (!cancelled) setOffer(offers.find((o: Offer) => o.place_id === place.id) ?? null);
       })
       .catch(() => {
         if (!cancelled) setOffer(null);
@@ -62,11 +82,11 @@ export default function PlaceDetailScreen() {
     if (!place) return;
     let cancelled = false;
     fetchPlaces(200)
-      .then((all) => {
+      .then((all: Place[]) => {
         if (cancelled) return;
         setSimilar(
           sortPlaces(
-            all.filter((p) => p.cat === place.cat && p.id !== place.id),
+            all.filter((p: Place) => p.cat === place.cat && p.id !== place.id),
             'top',
           ).slice(0, 5),
         );
@@ -90,26 +110,26 @@ export default function PlaceDetailScreen() {
   if (loading) {
     return (
       <View style={styles.center}>
-        <View style={styles.loadingBox}>
-          <SkeletonBlock style={styles.loadingHero} />
-          <SkeletonBlock style={styles.loadingLine} />
-          <SkeletonBlock style={[styles.loadingLine, styles.loadingLineShort]} />
-        </View>
+        <LoadingState />
       </View>
     );
   }
   if (error || !place) {
     return (
       <View style={styles.center}>
-        <Text style={styles.error}>{error ?? 'المكان غير موجود'}</Text>
+        <ErrorState
+          title="تعذّر تحميل المكان"
+          subtitle={error ?? 'المكان غير موجود'}
+          onRetry={() => router.back()}
+        />
       </View>
     );
   }
 
   const cat = categoryByCode(place.cat);
-  const gradient: readonly [string, string] = cat?.gradient ?? [colors.navy, colors.navyDeep];
-  const longDesc = (place.description?.length ?? 0) > 220;
-  const hasActions = Boolean(place.phone || place.mapsUrl);
+  const gradient: readonly [string, string] = cat?.gradient ?? [colors.primary, colors.primaryDeep];
+  const longDesc: boolean = (place.description?.length ?? 0) > 220;
+  const hasActions: boolean = Boolean(place.phone || place.mapsUrl);
 
   return (
     <View style={styles.root}>
@@ -119,13 +139,9 @@ export default function PlaceDetailScreen() {
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
           style={styles.hero}>
-          <FontAwesome5
-            name={cat?.icon ?? 'map-marker-alt'}
-            size={120}
-            color="rgba(255,255,255,0.22)"
-            solid
-            style={styles.heroWatermark}
-          />
+          <View style={styles.heroWatermark}>
+            <MapPin size={120} color="rgba(255,255,255,0.22)" />
+          </View>
           <View style={styles.heroBadge}>
             <Text style={styles.heroBadgeText}>
               {cat?.title ?? place.cat}
@@ -136,8 +152,9 @@ export default function PlaceDetailScreen() {
           <Text style={styles.area}>{place.area}</Text>
           {place.rating != null ? (
             <View style={styles.ratingPill}>
+              <Star size={14} color={colors.primaryDeep} fill={colors.primaryDeep} />
               <Text style={styles.ratingPillText}>
-                ★ {place.rating.toFixed(1)}
+                {place.rating.toFixed(1)}
                 {place.reviewsCount != null ? ` · ${place.reviewsCount} تقييم` : ''}
               </Text>
             </View>
@@ -146,16 +163,15 @@ export default function PlaceDetailScreen() {
 
         {offer ? (
           <Pressable style={styles.offerChip} onPress={() => router.push(`/offer/${offer.id}`)}>
-            <FontAwesome5 name="percent" size={14} color={colors.navyDeep} solid />
+            <Percent size={14} color={colors.surface} />
             <Text style={styles.offerChipText} numberOfLines={1}>
               عرض: {offer.title_ar}
             </Text>
-            <FontAwesome5 name="chevron-left" size={12} color={colors.navyDeep} solid />
           </Pressable>
         ) : null}
 
         {place.description ? (
-          <>
+          <View style={styles.card}>
             <SectionHeader title="نبذة عن المكان" />
             <Text style={styles.description} numberOfLines={longDesc && !descExpanded ? 3 : undefined}>
               {place.description}
@@ -165,46 +181,55 @@ export default function PlaceDetailScreen() {
                 <Text style={styles.moreLink}>{descExpanded ? 'عرض أقل ↑' : 'عرض المزيد ↓'}</Text>
               </Pressable>
             ) : null}
-          </>
+          </View>
         ) : null}
 
-        <SectionHeader title="التقييم" />
-        <View style={styles.ratingCard}>
+        <View style={styles.card}>
+          <SectionHeader title="التقييم" />
           {place.rating != null ? (
-            <>
+            <View style={styles.ratingBox}>
               <Text style={styles.ratingBig}>{place.rating.toFixed(1)}</Text>
               <Text style={styles.ratingOf}>من 5</Text>
               <Text style={styles.ratingCount}>
                 {place.reviewsCount != null ? `${place.reviewsCount} تقييم على Google` : 'تقييم على Google'}
               </Text>
-            </>
+            </View>
           ) : (
             <Text style={styles.noRating}>لا يوجد تقييم بعد</Text>
           )}
         </View>
 
-        {place.address || place.hours ? (
-          <View style={styles.infoCard}>
+        {place.address || place.hours || place.phone ? (
+          <View style={styles.card}>
+            <SectionHeader title="معلومات المكان" />
             {place.address ? (
               <View style={styles.row}>
-                <FontAwesome5 name="map-marker-alt" size={15} color={colors.teal} solid />
+                <MapPin size={15} color={colors.primary} />
                 <Text style={styles.rowText}>{place.address}</Text>
               </View>
             ) : null}
             {place.hours ? (
               <View style={styles.row}>
-                <FontAwesome5 name="clock" size={15} color={colors.teal} solid />
+                <Clock size={15} color={colors.primary} />
                 <Text style={styles.rowText}>{place.hours}</Text>
               </View>
+            ) : null}
+            {place.phone ? (
+              <Pressable
+                style={styles.row}
+                onPress={() => Linking.openURL(`tel:${place.phone!.replace(/\s/g, '')}`)}>
+                <Phone size={15} color={colors.primary} />
+                <Text style={[styles.rowText, styles.rowLink]}>{place.phone}</Text>
+              </Pressable>
             ) : null}
           </View>
         ) : null}
 
         {nearest ? (
-          <>
+          <View style={styles.card}>
             <SectionHeader title="أقرب محطة" />
-            <View style={styles.stopCard}>
-              <FontAwesome5 name="bus" size={18} color={colors.navy} solid />
+            <View style={styles.stopRow}>
+              <Bus size={18} color={colors.primary} />
               <View style={styles.stopText}>
                 <Text style={styles.stopName}>{nearest.name}</Text>
                 <Text style={styles.stopMeta}>
@@ -221,7 +246,7 @@ export default function PlaceDetailScreen() {
                 <Text style={styles.stopLinkText}>خطط رحلة ←</Text>
               </Pressable>
             </View>
-          </>
+          </View>
         ) : null}
 
         {similar.length > 0 ? (
@@ -230,11 +255,11 @@ export default function PlaceDetailScreen() {
             <FlatList
               horizontal
               data={similar}
-              keyExtractor={(item) => item.id}
+              keyExtractor={(item: Place) => item.id}
               showsHorizontalScrollIndicator={false}
               contentContainerStyle={styles.rail}
-              renderItem={({ item }) => (
-                <RailCard place={item} onPress={(p) => router.push(`/place/${p.id}`)} />
+              renderItem={({ item }: { item: Place }) => (
+                <RailCard place={item} onPress={(p: Place) => router.push(`/place/${p.id}`)} />
               )}
             />
           </>
@@ -247,7 +272,7 @@ export default function PlaceDetailScreen() {
             <Pressable
               style={[styles.button, styles.callButton]}
               onPress={() => Linking.openURL(`tel:${place.phone!.replace(/\s/g, '')}`)}>
-              <FontAwesome5 name="phone" size={16} color={colors.white} solid />
+              <Phone size={16} color={colors.surface} />
               <Text style={styles.buttonText}>اتصال</Text>
             </Pressable>
           ) : null}
@@ -255,7 +280,7 @@ export default function PlaceDetailScreen() {
             <Pressable
               style={[styles.button, styles.dirButton]}
               onPress={() => Linking.openURL(place.mapsUrl!)}>
-              <FontAwesome5 name="directions" size={16} color={colors.white} solid />
+              <Navigation size={16} color={colors.surface} />
               <Text style={styles.buttonText}>الاتجاهات</Text>
             </Pressable>
           ) : null}
@@ -266,100 +291,75 @@ export default function PlaceDetailScreen() {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.paper },
+  root: { flex: 1, backgroundColor: colors.background },
   container: { flex: 1 },
-  content: { padding: 16, paddingBottom: 110 },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.paper },
-  error: { color: colors.danger, fontSize: 15 },
-  loadingBox: { width: '100%', padding: 16, gap: 12 },
-  loadingHero: { height: 180, borderRadius: radius.card },
-  loadingLine: { height: 16, borderRadius: 8 },
-  loadingLineShort: { width: '60%' },
+  content: { padding: spacing.lg, paddingBottom: 110 },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.background, padding: spacing.lg },
   hero: {
-    borderRadius: radius.card,
-    padding: 18,
-    marginBottom: 16,
+    borderRadius: radii.lg,
+    padding: spacing.lg,
+    marginBottom: spacing.lg,
     overflow: 'hidden',
-    ...shadows.raised,
   },
   heroWatermark: { position: 'absolute', end: -10, bottom: -18 },
   heroBadge: {
     alignSelf: 'flex-start',
-    backgroundColor: colors.white,
-    borderRadius: radius.pill,
-    paddingHorizontal: 12,
+    backgroundColor: colors.surface,
+    borderRadius: radii.pill,
+    paddingHorizontal: spacing.md,
     paddingVertical: 5,
-    marginBottom: 12,
+    marginBottom: spacing.md,
   },
-  heroBadgeText: { fontSize: 13, fontWeight: '900', color: colors.navyDeep },
-  name: { fontSize: 26, fontWeight: '900', color: colors.white, textAlign: 'right', lineHeight: 34 },
-  area: { fontSize: 15, color: 'rgba(255,255,255,0.85)', marginTop: 4, textAlign: 'right' },
+  heroBadgeText: { fontSize: 13, fontFamily: fonts.bold, color: colors.primaryDeep },
+  name: { fontSize: 26, fontFamily: fonts.extraBold, color: colors.surface, textAlign: 'right', lineHeight: 34 },
+  area: { fontSize: 15, fontFamily: fonts.regular, color: 'rgba(255,255,255,0.85)', marginTop: 4, textAlign: 'right' },
   ratingPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
     alignSelf: 'flex-start',
-    backgroundColor: colors.white,
-    borderRadius: radius.pill,
-    paddingHorizontal: 12,
+    backgroundColor: colors.surface,
+    borderRadius: radii.pill,
+    paddingHorizontal: spacing.md,
     paddingVertical: 6,
-    marginTop: 12,
+    marginTop: spacing.md,
   },
-  ratingPillText: { fontSize: 14, fontWeight: '900', color: colors.navyDeep },
+  ratingPillText: { fontSize: 14, fontFamily: fonts.bold, color: colors.primaryDeep },
   offerChip: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    backgroundColor: colors.gold,
-    borderRadius: radius.thumb,
+    backgroundColor: colors.primary,
+    borderRadius: radii.md,
     paddingHorizontal: 14,
     paddingVertical: 12,
-    marginBottom: 16,
-    ...shadows.card,
+    marginBottom: spacing.lg,
   },
-  offerChipText: { flex: 1, fontSize: 14, fontWeight: '900', color: colors.navyDeep, textAlign: 'right' },
-  description: { fontSize: 15, color: colors.ink, lineHeight: 26, textAlign: 'right', marginBottom: 6 },
-  moreLink: { fontSize: 13, fontWeight: '800', color: colors.tealDark, textAlign: 'right', marginBottom: 8 },
-  ratingCard: {
+  offerChipText: { flex: 1, fontSize: 14, fontFamily: fonts.bold, color: colors.surface, textAlign: 'right' },
+  card: {
     backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: colors.line,
-    borderRadius: radius.card,
-    padding: 16,
-    alignItems: 'center',
-    marginBottom: 16,
-    ...shadows.card,
+    borderColor: colors.border,
+    borderRadius: radii.lg,
+    padding: spacing.lg,
+    marginBottom: spacing.lg,
   },
-  ratingBig: { fontSize: 40, fontWeight: '900', color: colors.ink },
-  ratingOf: { fontSize: 13, color: colors.muted, marginTop: 2 },
-  ratingCount: { fontSize: 14, fontWeight: '700', color: colors.tealDark, marginTop: 6 },
-  noRating: { fontSize: 15, color: colors.muted },
-  infoCard: {
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.line,
-    borderRadius: radius.thumb,
-    padding: 14,
-    marginBottom: 16,
-    gap: 12,
-    ...shadows.card,
-  },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  rowText: { fontSize: 14, color: colors.ink, flex: 1, textAlign: 'right', lineHeight: 20 },
-  stopCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.line,
-    borderRadius: radius.card,
-    padding: 14,
-    marginBottom: 16,
-    ...shadows.card,
-  },
+  description: { fontSize: 15, fontFamily: fonts.regular, color: colors.text, lineHeight: 26, textAlign: 'right', marginBottom: 6 },
+  moreLink: { fontSize: 13, fontFamily: fonts.bold, color: colors.primaryDeep, textAlign: 'right', marginBottom: 8 },
+  ratingBox: { alignItems: 'center' },
+  ratingBig: { fontSize: 40, fontFamily: fonts.extraBold, color: colors.text },
+  ratingOf: { fontSize: 13, fontFamily: fonts.regular, color: colors.textSecondary, marginTop: 2 },
+  ratingCount: { fontSize: 14, fontFamily: fonts.bold, color: colors.primaryDeep, marginTop: 6 },
+  noRating: { fontSize: 15, fontFamily: fonts.regular, color: colors.textSecondary },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6 },
+  rowText: { fontSize: 14, fontFamily: fonts.regular, color: colors.text, flex: 1, textAlign: 'right', lineHeight: 20 },
+  rowLink: { color: colors.primary, fontFamily: fonts.bold },
+  stopRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   stopText: { flex: 1 },
-  stopName: { fontSize: 15, fontWeight: '800', color: colors.ink, textAlign: 'right' },
-  stopMeta: { fontSize: 12, color: colors.muted, marginTop: 2, textAlign: 'right' },
+  stopName: { fontSize: 15, fontFamily: fonts.bold, color: colors.text, textAlign: 'right' },
+  stopMeta: { fontSize: 12, fontFamily: fonts.regular, color: colors.textSecondary, marginTop: 2, textAlign: 'right' },
   stopLink: { flexShrink: 0 },
-  stopLinkText: { fontSize: 13, fontWeight: '800', color: colors.tealDark },
+  stopLinkText: { fontSize: 13, fontFamily: fonts.bold, color: colors.primaryDeep },
   rail: { paddingBottom: 4, marginBottom: 8 },
   bottomBar: {
     position: 'absolute',
@@ -367,12 +367,12 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     flexDirection: 'row',
-    gap: 12,
+    gap: spacing.md,
     backgroundColor: colors.surface,
     borderTopWidth: 1,
-    borderTopColor: colors.line,
-    paddingHorizontal: 16,
-    paddingTop: 12,
+    borderTopColor: colors.border,
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.md,
     paddingBottom: 20,
   },
   button: {
@@ -381,11 +381,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    borderRadius: radius.thumb,
+    borderRadius: radii.md,
     paddingVertical: 15,
-    ...shadows.card,
   },
-  callButton: { backgroundColor: colors.teal },
-  dirButton: { backgroundColor: colors.navy },
-  buttonText: { color: colors.white, fontSize: 15, fontWeight: '800' },
+  callButton: { backgroundColor: colors.primary },
+  dirButton: { backgroundColor: colors.primaryDeep },
+  buttonText: { color: colors.surface, fontSize: 15, fontFamily: fonts.bold },
 });

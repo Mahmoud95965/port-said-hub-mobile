@@ -1,79 +1,64 @@
+// Bottom navigation — 5 tabs only (redesign v2).
+// الرئيسية Home, اكتشف Explore, الخريطة Map, العروض Offers, حسابي Profile.
+// NO transport tab (transport is a Stack screen, app/transport.tsx,
+// reached from Home) and NO assistant tab (assistant is a Stack screen,
+// app/assistant.tsx, reached from Home's AI card / "جرّب تسأل" chip).
+// Screens render their own headers, so headerShown is false here.
 import { Tabs } from 'expo-router';
-import { FontAwesome5 } from '@expo/vector-icons';
+import { Compass, Home, Map as MapIcon, Percent, User } from 'lucide-react-native';
 import { StyleSheet } from 'react-native';
-import { colors } from '@/lib/theme';
-import { AppHeader } from '@/components/AppHeader';
-
-// Round-4: tab icons are BARE — no wrapper View. The old padded
-// iconWrap (~45x35) overflowed React Navigation's fixed 31x28 icon
-// container and the glyphs rendered as clipped fragments on Android.
-// The active pill now comes from the navigator's own
-// tabBarActiveBackgroundColor option. The assistant is NOT a tab here
-// anymore: it lives as a Stack screen (app/assistant.tsx) opened by
-// the floating button on Home — as a hidden tab (href: null)
-// expo-router 58 made its route unreachable.
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { colors, fonts } from '@/lib/theme';
 
 export default function TabLayout() {
+  const insets = useSafeAreaInsets();
   return (
     <Tabs
       screenOptions={{
-        tabBarActiveTintColor: colors.navyDeep,
-        tabBarInactiveTintColor: colors.muted,
-        tabBarActiveBackgroundColor: colors.goldSoft,
-        tabBarStyle: styles.tabBar,
+        headerShown: false,
+        tabBarActiveTintColor: colors.primary,
+        tabBarInactiveTintColor: colors.textSecondary,
+        tabBarActiveBackgroundColor: '#EFF6FF',
+        tabBarShowLabel: true,
+        tabBarStyle: [
+          styles.tabBar,
+          { height: 64 + insets.bottom, paddingBottom: Math.max(insets.bottom, 8) },
+        ],
         tabBarLabelStyle: styles.tabLabel,
-        headerStyle: { backgroundColor: colors.navyDeep },
-        headerTintColor: colors.white,
-        headerTitleStyle: { fontWeight: '800' },
       }}>
       <Tabs.Screen
         name="index"
         options={{
           title: 'الرئيسية',
-          headerTitle: () => <AppHeader title="بورسعيد هب" />,
-          tabBarIcon: ({ color }) => (
-            <FontAwesome5 name="home" size={22} color={color} solid />
-          ),
+          tabBarIcon: ({ color }) => <Home size={22} color={color} />,
         }}
       />
       <Tabs.Screen
         name="explore"
         options={{
-          title: 'استكشف',
-          headerTitle: () => <AppHeader title="استكشف بورسعيد" />,
-          tabBarIcon: ({ color }) => (
-            <FontAwesome5 name="compass" size={22} color={color} solid />
-          ),
+          title: 'اكتشف',
+          tabBarIcon: ({ color }) => <Compass size={22} color={color} />,
+        }}
+      />
+      <Tabs.Screen
+        name="map"
+        options={{
+          title: 'الخريطة',
+          tabBarIcon: ({ color }) => <MapIcon size={22} color={color} />,
         }}
       />
       <Tabs.Screen
         name="offers"
         options={{
           title: 'العروض',
-          headerTitle: () => <AppHeader title="العروض والخصومات" />,
-          tabBarIcon: ({ color }) => (
-            <FontAwesome5 name="percent" size={22} color={color} solid />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="transport"
-        options={{
-          title: 'المواصلات',
-          headerTitle: () => <AppHeader title="المواصلات" />,
-          tabBarIcon: ({ color }) => (
-            <FontAwesome5 name="bus" size={22} color={color} solid />
-          ),
+          tabBarIcon: ({ color }) => <Percent size={22} color={color} />,
         }}
       />
       <Tabs.Screen
         name="account"
         options={{
           title: 'حسابي',
-          headerTitle: () => <AppHeader title="حسابي" />,
-          tabBarIcon: ({ color }) => (
-            <FontAwesome5 name="user" size={22} color={color} solid />
-          ),
+          tabBarIcon: ({ color }) => <User size={22} color={color} />,
         }}
       />
     </Tabs>
@@ -82,11 +67,10 @@ export default function TabLayout() {
 
 const styles = StyleSheet.create({
   tabBar: {
-    height: 64,
     backgroundColor: colors.surface,
-    borderTopColor: colors.line,
+    borderTopColor: colors.border,
+    borderTopWidth: 1,
     paddingTop: 6,
-    paddingBottom: 8,
   },
-  tabLabel: { fontSize: 11, fontWeight: '800' },
+  tabLabel: { fontSize: 11, fontFamily: fonts.bold },
 });
