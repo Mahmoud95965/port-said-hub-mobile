@@ -2,7 +2,7 @@
   "expo": {
     "name": "Port Said Hub",
     "slug": "port-said-hub",
-    "version": "1.1.3",
+    "version": "1.1.4",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "portsaidhub",
@@ -14,7 +14,7 @@
     },
     "android": {
       "package": "site.portsaidhub.app",
-      "versionCode": 5,
+      "versionCode": 6,
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
