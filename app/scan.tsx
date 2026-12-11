@@ -13,7 +13,7 @@ import {
 } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { CameraView, useCameraPermissions, type BarcodeScanningResult } from 'expo-camera';
-import { FontAwesome5 } from '@expo/vector-icons';
+import FontAwesome5 from '@expo/vector-icons/FontAwesome5';
 import { colors } from '@/lib/theme';
 import { parseOfferScanPayload } from '@/lib/site';
 import { claimOffer, fetchOfferById, type ClaimOutcome, type Offer } from '@/lib/offers';

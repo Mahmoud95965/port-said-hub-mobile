@@ -3,7 +3,7 @@
 // invents a discount, a tier or a visit number.
 
 import { StyleSheet, Text, View } from 'react-native';
-import { FontAwesome5 } from '@expo/vector-icons';
+import FontAwesome5 from '@expo/vector-icons/FontAwesome5';
 import { colors } from '@/lib/theme';
 import { formatNextClaimArabic } from '@/lib/site';
 import type { ClaimOutcome } from '@/lib/offers';
