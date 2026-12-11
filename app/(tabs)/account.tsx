@@ -14,8 +14,9 @@ import {
   View,
 } from 'react-native';
 import { FontAwesome5 } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
-import { colors } from '@/lib/theme';
+import { colors, radius } from '@/lib/theme';
 import { isAdminEmail } from '@/lib/admin';
 import {
   useAuth,
@@ -61,6 +62,7 @@ export default function AccountScreen() {
   const [googleBusy, setGoogleBusy] = useState(false);
   const [googleNote, setGoogleNote] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [focusedField, setFocusedField] = useState<string | null>(null);
   // Last Google identity copied into the register form (see the
   // adjustment below) — guards the one-time pre-fill.
   const [consumedGoogleRegistration, setConsumedGoogleRegistration] = useState<{
@@ -95,17 +97,40 @@ export default function AccountScreen() {
   if (user) {
     return (
       <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-        <View style={styles.avatar}>
-          <FontAwesome5 name="user" size={34} color={colors.white} solid />
+        <LinearGradient
+          colors={[colors.navyDeep, colors.navy]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={styles.profileHeader}>
+          <View style={styles.avatarRing}>
+            <FontAwesome5 name="user" size={34} color={colors.white} solid />
+          </View>
+          <Text style={styles.userNameWhite}>{user.name}</Text>
+          {user.email ? <Text style={styles.userEmailWhite}>{user.email}</Text> : null}
+        </LinearGradient>
+        <View style={styles.chipsRow}>
+          {user.phone ? (
+            <View style={styles.infoChip}>
+              <FontAwesome5 name="phone" size={11} color={colors.tealDark} solid />
+              <Text style={styles.infoChipText}>{user.phone}</Text>
+            </View>
+          ) : null}
+          {user.type ? (
+            <View style={styles.infoChip}>
+              <Text style={styles.infoChipText}>النوع: {user.type}</Text>
+            </View>
+          ) : null}
+          {user.gov ? (
+            <View style={styles.infoChip}>
+              <Text style={styles.infoChipText}>المحافظة: {user.gov}</Text>
+            </View>
+          ) : null}
+          {typeof user.points === 'number' ? (
+            <View style={styles.infoChip}>
+              <Text style={styles.infoChipText}>النقاط: {user.points}</Text>
+            </View>
+          ) : null}
         </View>
-        <Text style={styles.userName}>{user.name}</Text>
-        {user.email ? <Text style={styles.userLine}>{user.email}</Text> : null}
-        {user.phone ? <Text style={styles.userLine}>{user.phone}</Text> : null}
-        {user.type ? <Text style={styles.userLine}>النوع: {user.type}</Text> : null}
-        {user.gov ? <Text style={styles.userLine}>المحافظة: {user.gov}</Text> : null}
-        {typeof user.points === 'number' ? (
-          <Text style={styles.userLine}>النقاط: {user.points}</Text>
-        ) : null}
         <Text style={styles.note}>
           ده نفس حسابك على موقع بورسعيد هب — المطالبات بالعروض بتتسجل باسمه.
         </Text>
@@ -230,6 +255,7 @@ export default function AccountScreen() {
         <View style={styles.dividerLine} />
       </View>
 
+      <Text style={styles.sectionLabel}>بيانات الحساب</Text>
       <View style={styles.modeSwitch}>
         <Pressable
           style={[styles.modeButton, mode === 'login' && styles.modeButtonActive]}
@@ -246,49 +272,69 @@ export default function AccountScreen() {
       {mode === 'login' ? (
         <>
           <Text style={styles.label}>البريد الإلكتروني أو رقم الهاتف</Text>
-          <TextInput
-            style={styles.input}
-            value={identifier}
-            onChangeText={setIdentifier}
-            autoCapitalize="none"
-            keyboardType="email-address"
-            textAlign="right"
-            placeholder="example@mail.com أو 01xxxxxxxxx"
-            placeholderTextColor={colors.muted}
-          />
+          <View style={[styles.fieldWrap, focusedField === 'identifier' && styles.fieldWrapFocused]}>
+            <FontAwesome5 name="envelope" size={14} color={colors.muted} />
+            <TextInput
+              style={styles.fieldInput}
+              value={identifier}
+              onChangeText={setIdentifier}
+              onFocus={() => setFocusedField('identifier')}
+              onBlur={() => setFocusedField(null)}
+              autoCapitalize="none"
+              keyboardType="email-address"
+              textAlign="right"
+              placeholder="example@mail.com أو 01xxxxxxxxx"
+              placeholderTextColor={colors.muted}
+            />
+          </View>
         </>
       ) : (
         <>
           <Text style={styles.label}>الاسم</Text>
-          <TextInput
-            style={styles.input}
-            value={name}
-            onChangeText={setName}
-            textAlign="right"
-            placeholder="اسمك الكامل"
-            placeholderTextColor={colors.muted}
-          />
+          <View style={[styles.fieldWrap, focusedField === 'name' && styles.fieldWrapFocused]}>
+            <FontAwesome5 name="user" size={14} color={colors.muted} />
+            <TextInput
+              style={styles.fieldInput}
+              value={name}
+              onChangeText={setName}
+              onFocus={() => setFocusedField('name')}
+              onBlur={() => setFocusedField(null)}
+              textAlign="right"
+              placeholder="اسمك الكامل"
+              placeholderTextColor={colors.muted}
+            />
+          </View>
           <Text style={styles.label}>البريد الإلكتروني</Text>
-          <TextInput
-            style={styles.input}
-            value={email}
-            onChangeText={setEmail}
-            autoCapitalize="none"
-            keyboardType="email-address"
-            textAlign="right"
-            placeholder="example@mail.com"
-            placeholderTextColor={colors.muted}
-          />
+          <View style={[styles.fieldWrap, focusedField === 'email' && styles.fieldWrapFocused]}>
+            <FontAwesome5 name="envelope" size={14} color={colors.muted} />
+            <TextInput
+              style={styles.fieldInput}
+              value={email}
+              onChangeText={setEmail}
+              onFocus={() => setFocusedField('email')}
+              onBlur={() => setFocusedField(null)}
+              autoCapitalize="none"
+              keyboardType="email-address"
+              textAlign="right"
+              placeholder="example@mail.com"
+              placeholderTextColor={colors.muted}
+            />
+          </View>
           <Text style={styles.label}>رقم الهاتف</Text>
-          <TextInput
-            style={styles.input}
-            value={phone}
-            onChangeText={setPhone}
-            keyboardType="phone-pad"
-            textAlign="right"
-            placeholder="01xxxxxxxxx"
-            placeholderTextColor={colors.muted}
-          />
+          <View style={[styles.fieldWrap, focusedField === 'phone' && styles.fieldWrapFocused]}>
+            <FontAwesome5 name="phone" size={14} color={colors.muted} />
+            <TextInput
+              style={styles.fieldInput}
+              value={phone}
+              onChangeText={setPhone}
+              onFocus={() => setFocusedField('phone')}
+              onBlur={() => setFocusedField(null)}
+              keyboardType="phone-pad"
+              textAlign="right"
+              placeholder="01xxxxxxxxx"
+              placeholderTextColor={colors.muted}
+            />
+          </View>
           <Text style={styles.label}>النوع</Text>
           <View style={styles.chips}>
             {USER_TYPES.map((t) => (
@@ -318,44 +364,63 @@ export default function AccountScreen() {
           {userType === 'student' ? (
             <>
               <Text style={styles.label}>الكلية أو المعهد</Text>
-              <TextInput
-                style={styles.input}
-                value={institution}
-                onChangeText={setInstitution}
-                textAlign="right"
-                placeholder="اسم الكلية أو المعهد"
-                placeholderTextColor={colors.muted}
-              />
+              <View style={[styles.fieldWrap, focusedField === 'institution' && styles.fieldWrapFocused]}>
+                <FontAwesome5 name="graduation-cap" size={14} color={colors.muted} />
+                <TextInput
+                  style={styles.fieldInput}
+                  value={institution}
+                  onChangeText={setInstitution}
+                  onFocus={() => setFocusedField('institution')}
+                  onBlur={() => setFocusedField(null)}
+                  textAlign="right"
+                  placeholder="اسم الكلية أو المعهد"
+                  placeholderTextColor={colors.muted}
+                />
+              </View>
             </>
           ) : null}
           {userType !== 'local' ? (
             <>
               <Text style={styles.label}>المحافظة</Text>
-              <TextInput
-                style={styles.input}
-                value={governorate}
-                onChangeText={setGovernorate}
-                textAlign="right"
-                placeholder="محافظتك"
-                placeholderTextColor={colors.muted}
-              />
+              <View style={[styles.fieldWrap, focusedField === 'governorate' && styles.fieldWrapFocused]}>
+                <FontAwesome5 name="map-marker-alt" size={14} color={colors.muted} />
+                <TextInput
+                  style={styles.fieldInput}
+                  value={governorate}
+                  onChangeText={setGovernorate}
+                  onFocus={() => setFocusedField('governorate')}
+                  onBlur={() => setFocusedField(null)}
+                  textAlign="right"
+                  placeholder="محافظتك"
+                  placeholderTextColor={colors.muted}
+                />
+              </View>
             </>
           ) : null}
         </>
       )}
 
       <Text style={styles.label}>كلمة المرور</Text>
-      <TextInput
-        style={styles.input}
-        value={password}
-        onChangeText={setPassword}
-        secureTextEntry
-        textAlign="right"
-        placeholder={mode === 'register' ? '12 حرف على الأقل (كبير + صغير + رقم + رمز)' : 'كلمة المرور'}
-        placeholderTextColor={colors.muted}
-      />
+      <View style={[styles.fieldWrap, focusedField === 'password' && styles.fieldWrapFocused]}>
+        <FontAwesome5 name="lock" size={14} color={colors.muted} />
+        <TextInput
+          style={styles.fieldInput}
+          value={password}
+          onChangeText={setPassword}
+          onFocus={() => setFocusedField('password')}
+          onBlur={() => setFocusedField(null)}
+          secureTextEntry
+          textAlign="right"
+          placeholder={mode === 'register' ? '12 حرف على الأقل (كبير + صغير + رقم + رمز)' : 'كلمة المرور'}
+          placeholderTextColor={colors.muted}
+        />
+      </View>
 
-      {error ? <Text style={styles.error}>{error}</Text> : null}
+      {error ? (
+        <View style={styles.errorBox}>
+          <Text style={styles.error}>{error}</Text>
+        </View>
+      ) : null}
 
       <Pressable
         style={[styles.submitButton, submitting && styles.buttonDisabled]}
@@ -414,16 +479,20 @@ const styles = StyleSheet.create({
   modeText: { fontSize: 15, fontWeight: '800', color: colors.muted },
   modeTextActive: { color: colors.white },
   label: { fontSize: 14, fontWeight: '800', color: colors.ink, textAlign: 'right', marginTop: 6 },
-  input: {
+  fieldWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.line,
-    borderRadius: 12,
+    borderRadius: radius.small,
     paddingHorizontal: 14,
-    paddingVertical: 12,
-    fontSize: 15,
-    color: colors.ink,
+    paddingVertical: 4,
   },
+  fieldWrapFocused: { borderColor: colors.gold, borderWidth: 2 },
+  fieldInput: { flex: 1, paddingVertical: 10, fontSize: 15, color: colors.ink },
+  sectionLabel: { fontSize: 15, fontWeight: '800', color: colors.ink, textAlign: 'right', marginTop: 10 },
   chips: { flexDirection: 'row', gap: 8 },
   chip: {
     borderWidth: 1,
@@ -436,6 +505,14 @@ const styles = StyleSheet.create({
   chipActive: { backgroundColor: colors.navy, borderColor: colors.navy },
   chipText: { fontSize: 14, fontWeight: '800', color: colors.ink },
   chipTextActive: { color: colors.white },
+  errorBox: {
+    backgroundColor: colors.dangerSoft,
+    borderWidth: 1,
+    borderColor: colors.danger,
+    borderRadius: radius.small,
+    padding: 12,
+    marginTop: 4,
+  },
   error: { color: colors.danger, fontSize: 14, textAlign: 'center', lineHeight: 22 },
   submitButton: {
     backgroundColor: colors.teal,
@@ -446,17 +523,36 @@ const styles = StyleSheet.create({
   },
   buttonDisabled: { opacity: 0.6 },
   submitText: { color: colors.white, fontSize: 16, fontWeight: '800' },
-  avatar: {
+  profileHeader: {
+    borderRadius: radius.card,
+    padding: 20,
+    alignItems: 'center',
+  },
+  avatarRing: {
     width: 76,
     height: 76,
     borderRadius: 38,
-    backgroundColor: colors.navy,
+    borderWidth: 3,
+    borderColor: colors.white,
+    backgroundColor: 'rgba(255,255,255,0.2)',
     alignItems: 'center',
     justifyContent: 'center',
-    alignSelf: 'center',
   },
-  userName: { fontSize: 22, fontWeight: '900', color: colors.ink, textAlign: 'center' },
-  userLine: { fontSize: 15, color: colors.muted, textAlign: 'center' },
+  userNameWhite: { fontSize: 22, fontWeight: '900', color: colors.white, textAlign: 'center', marginTop: 10 },
+  userEmailWhite: { fontSize: 14, color: 'rgba(255,255,255,0.85)', textAlign: 'center', marginTop: 4 },
+  chipsRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8, marginTop: 12 },
+  infoChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.line,
+    borderRadius: radius.pill,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+  },
+  infoChipText: { fontSize: 13, fontWeight: '800', color: colors.ink },
   note: { fontSize: 14, color: colors.ink, textAlign: 'center', lineHeight: 22, marginTop: 6 },
   linksSection: {
     backgroundColor: colors.surface,
@@ -477,11 +573,13 @@ const styles = StyleSheet.create({
   },
   linkText: { flex: 1, fontSize: 15, fontWeight: '800', color: colors.ink, textAlign: 'right' },
   signOutButton: {
-    backgroundColor: colors.danger,
+    backgroundColor: colors.surface,
+    borderWidth: 1.5,
+    borderColor: colors.danger,
     borderRadius: 14,
     paddingVertical: 13,
     alignItems: 'center',
     marginTop: 10,
   },
-  signOutText: { color: colors.white, fontSize: 15, fontWeight: '800' },
+  signOutText: { color: colors.danger, fontSize: 15, fontWeight: '800' },
 });

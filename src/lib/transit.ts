@@ -511,6 +511,12 @@ export function distanceKm(lat1: number, lon1: number, lat2: number, lon2: numbe
   return Number((R * c).toFixed(2));
 }
 
+/** Human Arabic distance: under 1 km in metres, otherwise "1.2 كم". */
+export function formatDistanceKm(km: number): string {
+  if (km < 1) return `${Math.max(1, Math.round(km * 1000))} متر`;
+  return `${km.toFixed(1)} كم`;
+}
+
 /** Nearest transit stop to a point (by straight-line distance over live/fallback coords). */
 export function nearestStop(
   lat: number,

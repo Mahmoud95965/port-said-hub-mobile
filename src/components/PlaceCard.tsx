@@ -1,41 +1,69 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { FontAwesome5 } from '@expo/vector-icons';
-import { categoryByCode, colors, shadows } from '../lib/theme';
+import { LinearGradient } from 'expo-linear-gradient';
+import { categoryByCode, colors, radius, shadows, type } from '../lib/theme';
 import type { Place } from '../lib/types';
 
 interface Props {
   place: Place;
   onPress: (place: Place) => void;
+  /** True when the place has a live offer in the offers table (+90 today). */
+  hasOffer?: boolean;
 }
 
-export function PlaceCard({ place, onPress }: Props) {
+/**
+ * List card (116 high): gradient thumb with a faint icon watermark,
+ * name + one-line snippet, area chip + gold rating pill.
+ *
+ * NOTE: there is deliberately NO per-place discount badge here. The old
+ * `discount_percent` column was a fake 10% on every place; the column
+ * was zeroed in the database and this UI never renders it again. A real
+ * offer shows as the gold "عرض" dot and as the linked offer chip on the
+ * place page.
+ */
+export function PlaceCard({ place, onPress, hasOffer }: Props) {
   const cat = categoryByCode(place.cat);
   const catColor = cat?.color ?? colors.navy;
+  const gradient: readonly [string, string] = cat?.gradient ?? [colors.navy, colors.navyDeep];
   return (
     <Pressable
       onPress={() => onPress(place)}
       style={({ pressed }) => [styles.card, pressed && styles.pressed]}>
-      <View style={[styles.thumb, { backgroundColor: catColor }]}>
-        <FontAwesome5 name={cat?.icon ?? 'map-marker-alt'} size={26} color={colors.white} solid />
-      </View>
+      <LinearGradient
+        colors={gradient}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+        style={styles.thumb}>
+        <FontAwesome5
+          name={cat?.icon ?? 'map-marker-alt'}
+          size={30}
+          color="rgba(255,255,255,0.4)"
+          solid
+        />
+      </LinearGradient>
       <View style={styles.body}>
-        <Text style={styles.name} numberOfLines={1}>
-          {place.name}
-        </Text>
+        <View style={styles.nameRow}>
+          <Text style={styles.name} numberOfLines={1}>
+            {place.name}
+          </Text>
+          {hasOffer ? <View style={styles.offerDot} /> : null}
+        </View>
         <Text style={styles.snippet} numberOfLines={1}>
           {place.description || cat?.title || place.cat}
         </Text>
         <View style={styles.bottomRow}>
-          <View style={[styles.areaChip, { backgroundColor: catColor + '1A' }]}>
+          <View style={[styles.areaChip, { backgroundColor: catColor + '1F' }]}>
             <Text style={[styles.areaChipText, { color: catColor }]} numberOfLines={1}>
               {place.area}
             </Text>
           </View>
           {place.rating != null ? (
-            <Text style={styles.rating} numberOfLines={1}>
-              <Text style={styles.star}>★</Text> {place.rating.toFixed(1)}
-              {place.reviewsCount != null ? ` (${place.reviewsCount})` : ''}
-            </Text>
+            <View style={styles.ratingPill}>
+              <Text style={styles.ratingPillText} numberOfLines={1}>
+                ★ {place.rating.toFixed(1)}
+                {place.reviewsCount != null ? ` (${place.reviewsCount})` : ''}
+              </Text>
+            </View>
           ) : (
             <Text style={styles.noRating} numberOfLines={1}>
               لا يوجد تقييم بعد
@@ -43,11 +71,6 @@ export function PlaceCard({ place, onPress }: Props) {
           )}
         </View>
       </View>
-      {place.discount > 0 ? (
-        <View style={styles.discount}>
-          <Text style={styles.discountText}>خصم {place.discount}%</Text>
-        </View>
-      ) : null}
     </Pressable>
   );
 }
@@ -56,9 +79,9 @@ const styles = StyleSheet.create({
   card: {
     flexDirection: 'row',
     alignItems: 'center',
-    height: 108,
+    height: 116,
     backgroundColor: colors.surface,
-    borderRadius: 18,
+    borderRadius: radius.card,
     borderWidth: 1,
     borderColor: colors.line,
     paddingHorizontal: 12,
@@ -66,36 +89,48 @@ const styles = StyleSheet.create({
     marginBottom: 12,
     ...shadows.card,
   },
-  pressed: { opacity: 0.7 },
+  pressed: { transform: [{ scale: 0.97 }] },
   thumb: {
-    width: 64,
-    height: 64,
-    borderRadius: 16,
+    width: 76,
+    height: 76,
+    borderRadius: radius.thumb,
     alignItems: 'center',
     justifyContent: 'center',
     marginEnd: 12,
+    overflow: 'hidden',
   },
   body: { flex: 1, justifyContent: 'center' },
-  name: { fontSize: 16, fontWeight: '800', color: colors.ink, textAlign: 'right' },
+  nameRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  name: {
+    flex: 1,
+    fontSize: type.placeName,
+    fontWeight: '800',
+    color: colors.ink,
+    textAlign: 'right',
+  },
+  offerDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: colors.gold,
+    flexShrink: 0,
+  },
   snippet: { fontSize: 13, color: colors.muted, marginTop: 2, textAlign: 'right' },
-  bottomRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6 },
+  bottomRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 },
   areaChip: {
-    borderRadius: 999,
+    borderRadius: radius.pill,
     paddingHorizontal: 8,
     paddingVertical: 3,
     flexShrink: 1,
   },
   areaChipText: { fontSize: 11, fontWeight: '800' },
-  rating: { fontSize: 13, fontWeight: '700', color: colors.ink, textAlign: 'right', flexShrink: 0 },
-  noRating: { fontSize: 12, color: colors.muted, textAlign: 'right', flexShrink: 0 },
-  star: { color: colors.star },
-  discount: {
-    backgroundColor: colors.gold,
-    borderRadius: 999,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    marginStart: 8,
+  ratingPill: {
+    backgroundColor: colors.goldSoft,
+    borderRadius: radius.pill,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
     flexShrink: 0,
   },
-  discountText: { fontSize: 12, fontWeight: '900', color: colors.navyDeep },
+  ratingPillText: { fontSize: 12, fontWeight: '800', color: colors.navyDeep },
+  noRating: { fontSize: 12, color: colors.muted, textAlign: 'right', flexShrink: 0 },
 });

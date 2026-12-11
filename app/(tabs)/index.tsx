@@ -1,30 +1,49 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  ActivityIndicator,
   FlatList,
   Image,
+  Pressable,
   RefreshControl,
+  ScrollView,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
+import { FontAwesome5 } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
+import * as Location from 'expo-location';
 import { router } from 'expo-router';
 import { CategoryGrid } from '@/components/CategoryGrid';
 import { PlaceCard } from '@/components/PlaceCard';
-import { fetchPlaces } from '@/lib/places';
-import { colors, shadows, type CategoryCode } from '@/lib/theme';
+import { RailCard } from '@/components/RailCard';
+import { SectionHeader } from '@/components/SectionHeader';
+import { SkeletonCard, SkeletonRail } from '@/components/Skeleton';
+import { fetchOffers } from '@/lib/offers';
+import {
+  categoryCounts,
+  fetchPlaces,
+  nearestPlaces,
+  topRatedPlaces,
+  type NearbyPlace,
+} from '@/lib/places';
+import { colors, radius, shadows, type, type CategoryCode } from '@/lib/theme';
 import { LOGO_MARK_URI } from '@/lib/logoImage';
 import type { Place } from '@/lib/types';
+
+type NearbyState = 'idle' | 'prompt' | 'loading' | 'ready' | 'denied' | 'error';
 
 export default function HomeScreen() {
   const [places, setPlaces] = useState<Place[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [offerPlaceIds, setOfferPlaceIds] = useState<ReadonlySet<string>>(new Set());
+  const [nearbyState, setNearbyState] = useState<NearbyState>('idle');
+  const [nearby, setNearby] = useState<NearbyPlace[]>([]);
 
   const load = useCallback(async () => {
     try {
-      const data = await fetchPlaces(60);
+      const data = await fetchPlaces(200);
       setPlaces(data);
       setError(null);
     } catch (e) {
@@ -39,7 +58,7 @@ export default function HomeScreen() {
   // not synchronously in the effect body.
   useEffect(() => {
     let cancelled = false;
-    fetchPlaces(60)
+    fetchPlaces(200)
       .then((data) => {
         if (!cancelled) {
           setPlaces(data);
@@ -60,6 +79,85 @@ export default function HomeScreen() {
     };
   }, []);
 
+  // Live offer place ids (best effort) — only for the gold "عرض" dot.
+  useEffect(() => {
+    let cancelled = false;
+    fetchOffers()
+      .then((offers) => {
+        if (!cancelled) {
+          setOfferPlaceIds(new Set(offers.map((o) => o.place_id).filter((id): id is string => id !== null)));
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setOfferPlaceIds(new Set());
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const counts = useMemo(() => categoryCounts(places), [places]);
+  const topRated = useMemo(() => topRatedPlaces(places), [places]);
+  const latest = useMemo(() => places.slice(0, 5), [places]);
+
+  const loadNearby = useCallback(async () => {
+    setNearbyState('loading');
+    try {
+      const pos = await Location.getCurrentPositionAsync({});
+      setNearby(nearestPlaces(places, pos.coords.latitude, pos.coords.longitude, 5));
+      setNearbyState('ready');
+    } catch {
+      setNearbyState('error');
+    }
+  }, [places]);
+
+  const requestNearby = useCallback(async () => {
+    setNearbyState('loading');
+    try {
+      const perm = await Location.requestForegroundPermissionsAsync();
+      if (perm.status !== 'granted') {
+        setNearbyState('denied');
+        return;
+      }
+      await loadNearby();
+    } catch {
+      setNearbyState('error');
+    }
+  }, [loadNearby]);
+
+  // "قريب منك": if location was already granted (e.g. from the transport
+  // screen), load nearby places automatically; otherwise show the enable
+  // card and only ask when the user taps it. Location is used for this
+  // section only — never for offer claiming.
+  useEffect(() => {
+    if (places.length === 0 || nearbyState !== 'idle') return;
+    let cancelled = false;
+    Location.getForegroundPermissionsAsync()
+      .then((perm) => {
+        if (cancelled) return;
+        if (perm.status === 'granted') {
+          setNearbyState('loading');
+          Location.getCurrentPositionAsync({})
+            .then((pos) => {
+              if (cancelled) return;
+              setNearby(nearestPlaces(places, pos.coords.latitude, pos.coords.longitude, 5));
+              setNearbyState('ready');
+            })
+            .catch(() => {
+              if (!cancelled) setNearbyState('error');
+            });
+        } else {
+          setNearbyState('prompt');
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setNearbyState('prompt');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [places, nearbyState]);
+
   const openCategory = (code: CategoryCode) => {
     if (code === 'offers') {
       router.push('/offers');
@@ -72,56 +170,249 @@ export default function HomeScreen() {
     router.push({ pathname: '/explore', params: { cat: code } });
   };
 
+  const openPlace = (p: Place) => router.push(`/place/${p.id}`);
+
   return (
-    <FlatList
-      data={places}
-      keyExtractor={(item) => item.id}
-      contentContainerStyle={styles.list}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); load(); }} />}
-      ListHeaderComponent={
-        <>
-          <View style={styles.hero}>
+    <View style={styles.root}>
+      <ScrollView
+        style={styles.container}
+        contentContainerStyle={styles.content}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => {
+              setRefreshing(true);
+              void load();
+            }}
+          />
+        }>
+        <LinearGradient
+          colors={[colors.navyDeep, colors.navy]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={styles.hero}>
+          <View style={styles.heroTop}>
             <Image source={{ uri: LOGO_MARK_URI }} style={styles.heroLogo} />
             <View style={styles.heroText}>
               <Text style={styles.heroTitle}>بورسعيد هب</Text>
               <Text style={styles.heroSubtitle}>دليلك لبورسعيد — أماكن، مطاعم، عروض ومواصلات</Text>
             </View>
           </View>
-          <Text style={styles.sectionTitle}>التصنيفات</Text>
-          <CategoryGrid onSelect={openCategory} />
-          <Text style={styles.sectionTitle}>أحدث الأماكن</Text>
-          {loading ? <ActivityIndicator size="large" color={colors.gold} style={styles.loader} /> : null}
-          {error ? <Text style={styles.error}>{error}</Text> : null}
-        </>
-      }
-      renderItem={({ item }) => (
-        <PlaceCard place={item} onPress={(p) => router.push(`/place/${p.id}`)} />
-      )}
-      ListEmptyComponent={
-        !loading && !error ? <Text style={styles.empty}>لا توجد أماكن حاليًا</Text> : undefined
-      }
-    />
+          <Pressable style={styles.searchBox} onPress={() => router.push('/explore')}>
+            <FontAwesome5 name="search" size={15} color={colors.muted} />
+            <Text style={styles.searchPlaceholder}>ابحث عن مكان أو حي…</Text>
+          </Pressable>
+          <View style={styles.quickRow}>
+            <Pressable style={styles.quickButton} onPress={() => router.push('/offers')}>
+              <FontAwesome5 name="percent" size={13} color={colors.navyDeep} solid />
+              <Text style={styles.quickText}>العروض</Text>
+            </Pressable>
+            <Pressable style={styles.quickButton} onPress={() => router.push('/transport')}>
+              <FontAwesome5 name="bus" size={13} color={colors.navyDeep} solid />
+              <Text style={styles.quickText}>المواصلات</Text>
+            </Pressable>
+            <Pressable
+              style={styles.quickButton}
+              onPress={() => router.push({ pathname: '/explore', params: { sort: 'top' } })}>
+              <FontAwesome5 name="star" size={13} color={colors.navyDeep} solid />
+              <Text style={styles.quickText}>الأعلى تقييماً</Text>
+            </Pressable>
+          </View>
+        </LinearGradient>
+
+        {loading ? (
+          <>
+            <SkeletonRail />
+            <SkeletonCard />
+            <SkeletonCard />
+            <SkeletonCard />
+          </>
+        ) : error ? (
+          <View style={styles.center}>
+            <Text style={styles.error}>{error}</Text>
+            <Pressable style={styles.retryButton} onPress={() => void load()}>
+              <Text style={styles.retryText}>إعادة المحاولة</Text>
+            </Pressable>
+          </View>
+        ) : (
+          <>
+            <SectionHeader title="التصنيفات" />
+            <CategoryGrid onSelect={openCategory} counts={counts} />
+
+            {topRated.length > 0 ? (
+              <>
+                <SectionHeader
+                  title="الأعلى تقييماً"
+                  count={topRated.length}
+                  onSeeAll={() => router.push({ pathname: '/explore', params: { sort: 'top' } })}
+                />
+                <FlatList
+                  horizontal
+                  data={topRated}
+                  keyExtractor={(item) => item.id}
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={styles.rail}
+                  renderItem={({ item }) => <RailCard place={item} onPress={openPlace} />}
+                />
+              </>
+            ) : null}
+
+            <SectionHeader title="قريب منك" />
+            {nearbyState === 'prompt' ? (
+              <View style={styles.nearbyPrompt}>
+                <FontAwesome5 name="location-arrow" size={20} color={colors.teal} solid />
+                <Text style={styles.nearbyPromptText}>
+                  فعّل الموقع عشان تشوف الأماكن القريبة منك — مرتبة بالمسافة.
+                </Text>
+                <Pressable style={styles.enableButton} onPress={() => void requestNearby()}>
+                  <Text style={styles.enableButtonText}>فعّل الموقع</Text>
+                </Pressable>
+              </View>
+            ) : nearbyState === 'loading' ? (
+              <View style={styles.railRow}>
+                <SkeletonRail />
+                <SkeletonRail />
+              </View>
+            ) : nearbyState === 'ready' ? (
+              nearby.length > 0 ? (
+                <FlatList
+                  horizontal
+                  data={nearby}
+                  keyExtractor={(item) => item.place.id}
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={styles.rail}
+                  renderItem={({ item }) => (
+                    <RailCard place={item.place} distanceKm={item.distanceKm} onPress={openPlace} />
+                  )}
+                />
+              ) : (
+                <Text style={styles.empty}>مفيش أماكن بإحداثيات قريبة منك حالياً.</Text>
+              )
+            ) : nearbyState === 'denied' ? (
+              <View style={styles.nearbyPrompt}>
+                <FontAwesome5 name="location-arrow" size={20} color={colors.muted} solid />
+                <Text style={styles.nearbyPromptText}>
+                  تم رفض إذن الموقع — فعّله من إعدادات التطبيق عشان تشوف الأماكن القريبة منك.
+                </Text>
+                <Pressable style={styles.enableButton} onPress={() => void requestNearby()}>
+                  <Text style={styles.enableButtonText}>حاول تاني</Text>
+                </Pressable>
+              </View>
+            ) : (
+              <View style={styles.nearbyPrompt}>
+                <FontAwesome5 name="location-arrow" size={20} color={colors.muted} solid />
+                <Text style={styles.nearbyPromptText}>تعذر تحديد موقعك الحالي — جرّب تاني.</Text>
+                <Pressable style={styles.enableButton} onPress={() => void requestNearby()}>
+                  <Text style={styles.enableButtonText}>حاول تاني</Text>
+                </Pressable>
+              </View>
+            )}
+
+            <SectionHeader
+              title="أحدث الأماكن"
+              onSeeAll={() => router.push('/explore')}
+            />
+            {latest.length === 0 ? (
+              <Text style={styles.empty}>لا توجد أماكن حاليًا</Text>
+            ) : (
+              latest.map((p) => (
+                <PlaceCard
+                  key={p.id}
+                  place={p}
+                  hasOffer={offerPlaceIds.has(p.id)}
+                  onPress={openPlace}
+                />
+              ))
+            )}
+          </>
+        )}
+      </ScrollView>
+
+      {/* Floating assistant button — the assistant tab was removed (5 tabs now). */}
+      <Pressable
+        style={({ pressed }) => [styles.fab, pressed && styles.fabPressed]}
+        onPress={() => router.push('/assistant')}>
+        <FontAwesome5 name="robot" size={22} color={colors.navyDeep} solid />
+      </Pressable>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  list: { padding: 16, paddingBottom: 32 },
+  root: { flex: 1, backgroundColor: colors.paper },
+  container: { flex: 1 },
+  content: { padding: 16, paddingBottom: 96 },
   hero: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 14,
-    backgroundColor: colors.navyDeep,
-    borderRadius: 20,
+    borderRadius: radius.card,
     padding: 18,
     marginBottom: 20,
     ...shadows.raised,
   },
-  heroLogo: { width: 64, height: 64, borderRadius: 16 },
+  heroTop: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  heroLogo: { width: 48, height: 48, borderRadius: 12 },
   heroText: { flex: 1 },
-  heroTitle: { fontSize: 28, fontWeight: '900', color: colors.white, textAlign: 'right' },
-  heroSubtitle: { fontSize: 14, color: colors.goldLight, marginTop: 4, textAlign: 'right', lineHeight: 20 },
-  loader: { marginVertical: 20 },
-  sectionTitle: { fontSize: 19, fontWeight: '800', color: colors.ink, marginBottom: 12, textAlign: 'right' },
-  error: { color: colors.danger, textAlign: 'center', marginVertical: 12 },
+  heroTitle: { fontSize: type.hero, fontWeight: '900', color: colors.white, textAlign: 'right' },
+  heroSubtitle: { fontSize: type.body, color: colors.goldLight, marginTop: 4, textAlign: 'right', lineHeight: 20 },
+  searchBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: colors.surface,
+    borderRadius: radius.thumb,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    marginTop: 16,
+  },
+  searchPlaceholder: { flex: 1, fontSize: 15, color: colors.muted, textAlign: 'right' },
+  quickRow: { flexDirection: 'row', gap: 8, marginTop: 12 },
+  quickButton: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    backgroundColor: colors.gold,
+    borderRadius: radius.pill,
+    paddingVertical: 10,
+  },
+  quickText: { fontSize: 13, fontWeight: '800', color: colors.navyDeep },
+  rail: { paddingBottom: 4, marginBottom: 16 },
+  railRow: { flexDirection: 'row', marginBottom: 16 },
+  nearbyPrompt: {
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.line,
+    borderRadius: radius.card,
+    padding: 16,
+    alignItems: 'center',
+    gap: 10,
+    marginBottom: 16,
+    ...shadows.card,
+  },
+  nearbyPromptText: { fontSize: 14, color: colors.ink, textAlign: 'center', lineHeight: 22 },
+  enableButton: {
+    backgroundColor: colors.teal,
+    borderRadius: radius.pill,
+    paddingHorizontal: 20,
+    paddingVertical: 10,
+  },
+  enableButtonText: { color: colors.white, fontSize: 14, fontWeight: '800' },
+  center: { alignItems: 'center', marginTop: 32, gap: 12 },
+  error: { color: colors.danger, fontSize: 15, textAlign: 'center' },
+  retryButton: { backgroundColor: colors.navy, borderRadius: radius.small, paddingHorizontal: 20, paddingVertical: 10 },
+  retryText: { color: colors.white, fontWeight: '800' },
   empty: { color: colors.muted, textAlign: 'center', marginVertical: 20 },
+  fab: {
+    position: 'absolute',
+    bottom: 20,
+    end: 16,
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: colors.gold,
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...shadows.raised,
+  },
+  fabPressed: { transform: [{ scale: 0.94 }] },
 });
