@@ -2,24 +2,13 @@ import { useEffect } from 'react';
 import { I18nManager } from 'react-native';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
-import {
-  useFonts,
-  Tajawal_400Regular,
-  Tajawal_500Medium,
-  Tajawal_700Bold,
-  Tajawal_800ExtraBold,
-} from '@expo-google-fonts/tajawal';
-import {
-  Inter_400Regular,
-  Inter_500Medium,
-  Inter_600SemiBold,
-  Inter_700Bold,
-} from '@expo-google-fonts/inter';
-import {
-  IBMPlexSansArabic_400Regular,
-  IBMPlexSansArabic_500Medium,
-  IBMPlexSansArabic_700Bold,
-} from '@expo-google-fonts/ibm-plex-sans-arabic';
+import { useFonts } from 'expo-font';
+import { Tajawal_400Regular } from '@expo-google-fonts/tajawal/400Regular';
+import { Tajawal_500Medium } from '@expo-google-fonts/tajawal/500Medium';
+import { Tajawal_700Bold } from '@expo-google-fonts/tajawal/700Bold';
+import { Tajawal_800ExtraBold } from '@expo-google-fonts/tajawal/800ExtraBold';
+import { Inter_400Regular } from '@expo-google-fonts/inter/400Regular';
+import { Inter_700Bold } from '@expo-google-fonts/inter/700Bold';
 import { colors, fonts } from '@/lib/theme';
 import { AppHeader } from '@/components/AppHeader';
 import { AuthProvider } from '@/lib/auth';
@@ -34,22 +23,22 @@ if (!I18nManager.isRTL) {
 SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
-  // Redesign v2: Tajawal (Arabic UI) + Inter (Latin/digits) + IBM Plex
-  // Sans Arabic (display headings). The splash stays visible until the
-  // fonts are ready (or have failed, so a font error can never leave the
-  // app stuck on the splash screen).
+  // Redesign v2: Tajawal (Arabic UI) + Inter (Latin/digits). Fonts are
+  // imported per weight from their own submodules (Dec 2026 — APK size
+  // fix): importing from the @expo-google-fonts package index bundles
+  // EVERY weight of each family (Inter ships 9 weights x upright+italic
+  // = 18 files), which pushed the v1.1.6 APK to 139 MB. IBM Plex Sans
+  // Arabic was dropped entirely (redundant with Tajawal); headings use
+  // Tajawal_800ExtraBold. The splash stays visible until the fonts are
+  // ready (or have failed, so a font error can never leave the app stuck
+  // on the splash screen).
   const [fontsLoaded, fontError] = useFonts({
     Tajawal_400Regular,
     Tajawal_500Medium,
     Tajawal_700Bold,
     Tajawal_800ExtraBold,
     Inter_400Regular,
-    Inter_500Medium,
-    Inter_600SemiBold,
     Inter_700Bold,
-    IBMPlexSansArabic_400Regular,
-    IBMPlexSansArabic_500Medium,
-    IBMPlexSansArabic_700Bold,
   });
 
   useEffect(() => {
