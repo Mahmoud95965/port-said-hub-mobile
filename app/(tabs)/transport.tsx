@@ -20,7 +20,8 @@ import {
 import { FontAwesome5 } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import * as Location from 'expo-location';
-import { colors, shadows } from '@/lib/theme';
+import { colors, lineColor, radius, shadows } from '@/lib/theme';
+import { SectionHeader } from '@/components/SectionHeader';
 import {
   ALL_STOPS,
   CURATED_TRIPS,
@@ -265,7 +266,7 @@ export default function TransportScreen() {
               </Text>
               {routePlan.map((leg, i) => (
                 <View key={`${leg.l}-${leg.f}-${leg.t}-${i}`} style={styles.legRow}>
-                  <Text style={styles.legNum}>{i + 1}</Text>
+                  <Text style={[styles.legNum, { backgroundColor: lineColor(leg.l) }]}>{i + 1}</Text>
                   <Text style={styles.legText}>
                     اركب خط {leg.l} من {leg.f} — انزل عند {leg.t}
                   </Text>
@@ -296,7 +297,7 @@ export default function TransportScreen() {
       </View>
 
       {/* رحلات جاهزة من السكن الجامعي */}
-      <Text style={styles.sectionTitle}>رحلات جاهزة من السكن الجامعي</Text>
+      <SectionHeader title="رحلات جاهزة من السكن الجامعي" />
       <Text style={styles.sectionHint}>اختار رحلة جاهزة — ولو فيه أكتر من طريق لنفس المكان هتلاقيهم كلهم هنا</Text>
       {activeTrips.map((trip) => (
         <Pressable key={trip.id} style={styles.tripCard} onPress={() => applyTrip(trip)}>
@@ -310,7 +311,7 @@ export default function TransportScreen() {
       ))}
 
       {/* خطوط الميكروباص */}
-      <Text style={styles.sectionTitle}>خطوط الميكروباص</Text>
+      <SectionHeader title="خطوط الميكروباص" />
       {lines.map((line) => {
         const expanded = expandedLine === line.name;
         const stops = [...line.stops].sort((a, b) => a.seq - b.seq);
@@ -319,7 +320,8 @@ export default function TransportScreen() {
             <Pressable
               style={styles.lineHeader}
               onPress={() => setExpandedLine(expanded ? null : line.name)}>
-              <FontAwesome5 name="bus" size={16} color={colors.navy} solid />
+              <FontAwesome5 name="bus" size={16} color={lineColor(line.name)} solid />
+              <View style={[styles.lineDot, { backgroundColor: lineColor(line.name) }]} />
               <Text style={styles.lineName}>خط {line.name}</Text>
               <Text style={styles.count}>{stops.length} محطات</Text>
               <FontAwesome5
@@ -330,15 +332,37 @@ export default function TransportScreen() {
             </Pressable>
             {expanded ? (
               <View style={styles.stopsList}>
-                {stops.map((s, i) => (
-                  <View key={`${s.name}-${i}`} style={styles.stopRow}>
-                    <Text style={styles.stopNum}>{i + 1}</Text>
-                    <View style={styles.stopTextWrap}>
-                      <Text style={styles.stopName}>{s.name}</Text>
-                      {s.note ? <Text style={styles.stopNote}>{s.note}</Text> : null}
+                {stops.map((s, i) => {
+                  const first = i === 0;
+                  const last = i === stops.length - 1;
+                  return (
+                    <View key={`${s.name}-${i}`} style={styles.stopRow}>
+                      <View style={styles.timeline}>
+                        <View
+                          style={[
+                            styles.timelineDot,
+                            {
+                              backgroundColor: first || last ? lineColor(line.name) : colors.surface,
+                              borderColor: lineColor(line.name),
+                            },
+                          ]}
+                        />
+                        {last ? null : (
+                          <View
+                            style={[
+                              styles.timelineLine,
+                              { backgroundColor: lineColor(line.name) + '55' },
+                            ]}
+                          />
+                        )}
+                      </View>
+                      <View style={styles.stopTextWrap}>
+                        <Text style={styles.stopName}>{s.name}</Text>
+                        {s.note ? <Text style={styles.stopNote}>{s.note}</Text> : null}
+                      </View>
                     </View>
-                  </View>
-                ))}
+                  );
+                })}
                 {line.notes ? <Text style={styles.lineNote}>ملاحظة: {line.notes}</Text> : null}
                 {line.outbound_path ? (
                   <Text style={styles.lineNote}>الذهاب: {line.outbound_path}</Text>
@@ -358,7 +382,7 @@ export default function TransportScreen() {
       })}
 
       {/* مراكز ومحطات النقل */}
-      <Text style={styles.sectionTitle}>مراكز ومحطات النقل في بورسعيد</Text>
+      <SectionHeader title="مراكز ومحطات النقل في بورسعيد" />
       {TRANSIT_HUBS.map((hub) => (
         <View key={hub.id} style={styles.card}>
           <View style={styles.hubHeader}>
@@ -416,7 +440,7 @@ const styles = StyleSheet.create({
   offlineBadge: { color: '#B7791F', fontSize: 12, fontWeight: '700', marginTop: 8, textAlign: 'right' },
   card: {
     backgroundColor: colors.surface,
-    borderRadius: 18,
+    borderRadius: radius.card,
     borderWidth: 1,
     borderColor: colors.line,
     padding: 14,
@@ -509,20 +533,10 @@ const styles = StyleSheet.create({
     marginTop: 12,
   },
   showOnMapText: { color: colors.white, fontSize: 13, fontWeight: '800' },
-  sectionTitle: {
-    fontSize: 17,
-    fontWeight: '900',
-    color: colors.ink,
-    marginTop: 22,
-    textAlign: 'right',
-    borderStartWidth: 4,
-    borderStartColor: colors.gold,
-    paddingStart: 10,
-  },
   sectionHint: { fontSize: 12, color: colors.muted, marginTop: 4, textAlign: 'right' },
   tripCard: {
     backgroundColor: colors.surface,
-    borderRadius: 18,
+    borderRadius: radius.card,
     borderWidth: 1,
     borderColor: colors.line,
     padding: 14,
@@ -547,20 +561,11 @@ const styles = StyleSheet.create({
   lineName: { flex: 1, fontSize: 16, fontWeight: '800', color: colors.ink, textAlign: 'right' },
   count: { fontSize: 12, color: colors.muted },
   stopsList: { marginTop: 12, borderTopWidth: 1, borderTopColor: colors.line, paddingTop: 8 },
+  lineDot: { width: 10, height: 10, borderRadius: 5 },
   stopRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, paddingVertical: 5 },
-  stopNum: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    backgroundColor: colors.surface2,
-    borderWidth: 1,
-    borderColor: colors.line,
-    color: colors.navy,
-    fontSize: 11,
-    fontWeight: '800',
-    textAlign: 'center',
-    lineHeight: 20,
-  },
+  timeline: { width: 14, alignItems: 'center', alignSelf: 'stretch' },
+  timelineDot: { width: 14, height: 14, borderRadius: 7, borderWidth: 2 },
+  timelineLine: { width: 2, flex: 1, marginTop: 2 },
   stopTextWrap: { flex: 1 },
   stopName: { fontSize: 14, color: colors.ink, textAlign: 'right' },
   stopNote: { fontSize: 12, color: colors.muted, marginTop: 2, textAlign: 'right' },
