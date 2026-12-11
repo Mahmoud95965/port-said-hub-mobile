@@ -68,7 +68,7 @@ jobs:
           const m = src.match(/data:image\/jpeg;base64,([A-Za-z0-9+/=]+)/);
           if (m === null) { console.error('LOGO_MARK_URI not found in src/lib/logoImage.ts'); process.exit(1); }
           const jpeg = Buffer.from(m[1], 'base64');
-          const files = ['icon.png', 'android-icon-foreground.png', 'android-icon-background.png', 'android-icon-monochrome.png', 'favicon.png', 'splash-icon.png'];
+          const files = ['icon.png', 'android-icon-foreground.png', 'android-icon-background.png', 'android-icon-monochrome.png', 'favicon.png'];
           fs.mkdirSync('assets/images', { recursive: true });
           function writeAll(buf) {
             for (const name of files) {
